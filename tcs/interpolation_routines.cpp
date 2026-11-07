@@ -489,7 +489,7 @@ double Trilinear_Interp::trilinear_3D_interp( double x, double y, double z )
 		m3 = x_frac*y_frac,
 		m4 = x_frac*(1.0-y_frac);
 
-	return (m1*p1 + m2*p2 + m3*p3 + m4*p4) * z_frac + (m1*q1 + m2*q2 + m3*q3 + m4*q4) * (1.0 - z_frac);
+	return (m1*p1 + m2*p2 + m3*p3 + m4*p4) * (1.0-z_frac) + (m1*q1 + m2*q2 + m3*q3 + m4*q4) * z_frac;
 }
 
 LUdcmp::LUdcmp(MatDoub &a) 

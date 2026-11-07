@@ -51,6 +51,7 @@ set(TCS_SRC
 		fmin_callbacks.cpp
 		heat_exchangers.cpp
 		interconnect.cpp
+		ngcc_offdesign.cpp
 		nlopt_callbacks.cpp
 		numeric_solvers.cpp
         ptes_solver_design_point.cpp
@@ -133,6 +134,7 @@ set(TCS_SRC
 		htf_props.h
 		interconnect.h
 		interpolation_routines.h
+		ngcc_offdesign.h
 		nlopt_callbacks.h
 		numeric_solvers.h
         ptes_solver_design_point.h

@@ -158,7 +158,8 @@ extern module_entry_info
     cm_entry_csp_subcomponent,
     cm_entry_hybrid_steps,
     cm_entry_hybrid,
-    cm_entry_csp_heatsink
+    cm_entry_csp_heatsink,
+    cm_entry_ngcc
     ;
 
 /* official module table */
@@ -255,6 +256,7 @@ static module_entry_info *module_table[] = {
     &cm_entry_hybrid_steps,
     &cm_entry_hybrid,
     &cm_entry_csp_heatsink,
+    &cm_entry_ngcc,
 0 };
 
 extern var_info vtab_oandm[];

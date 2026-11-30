@@ -107,17 +107,7 @@ static C_csp_reported_outputs::S_output_info S_output_info[] =
     csp_info_invalid
 };
 
-
-C_csp_battery::C_csp_battery(battery_t* battery_in, int chem_in, int life_model_in, double dt_hr_in) {
-    battery = battery_in;   // Non-owning
-    chem = chem_in;
-    life_model = life_model_in;
-    dt_hr = dt_hr_in;
-    mc_reported_outputs.construct(S_output_info);
-};
-
 C_csp_battery::C_csp_battery(battstor* batt_storage, double dt_hr_in) {
-    battery = batt_storage->battery_model;
     battstor_csp = batt_storage;
     chem = batt_storage->batt_vars->batt_chem;
     life_model = batt_storage->batt_vars->batt_life_model;
@@ -135,23 +125,17 @@ void C_csp_battery::call(double target_power) {
     size_t hour = (size_t)(year_one_index / steps_per_hour);
     size_t step_of_hour = year_one_index - (hour * steps_per_hour);
 
-    if (battstor_csp) {
-        battstor_csp->runReplacement(year, hour, step_of_hour);
-        battstor_csp->runPower(target_power);
-    }
-    else {
-        battery->runReplacement(year, hour, step_of_hour);
-        battery->runPower(target_power);
-    }
+    battstor_csp->runReplacement(year, hour, step_of_hour);
+    battstor_csp->runPower(target_power);
     write_outputs();
 };
 
 void C_csp_battery::write_outputs() {
     // Save outputs...
     // Follow write_battery_state()
-    battery_state state = battery->get_state();
-    last_idx = (int)state.last_idx;
     // set all outputs here
+
+    auto state = battstor_csp->battery_model->get_state();
     mc_reported_outputs.value(C_csp_battery::Voltage, state.V);                            // [V] Battery voltage
     mc_reported_outputs.value(C_csp_battery::Power, state.P);                              // [kW] Battery power (positive for discharge, negative for charge)
     mc_reported_outputs.value(C_csp_battery::Capacity, state.Q);                           // [Ah] Battery capacity

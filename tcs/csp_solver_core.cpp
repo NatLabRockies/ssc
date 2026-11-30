@@ -887,12 +887,13 @@ void C_csp_solver::Ssimulate(C_csp_solver::S_sim_setup & sim_setup)
             is_rec_su_allowed, is_pc_su_allowed, is_pc_sb_allowed,
             q_dot_elec_to_PAR_HTR, is_PAR_HTR_allowed, battery_power_target);
 
+        double battery_power_actual = 0.0;
         if (mp_battery != nullptr) {
             if (!has_battery_run) {
                 // Battery target set and respond here, then update PC targets
                 mp_battery->call(battery_power_target * 1.e3);    // MWe to kWe
                 has_battery_run = true;
-                double battery_power_actual = mp_battery->battery->get_state().P * 1.e-3;   // kWe to MWe
+                battery_power_actual = mp_battery->battstor_csp->battery_model->get_state().P * 1.e-3;   // kWe to MWe
                 W_dot_system_target += (battery_power_target - battery_power_actual);
             }
             else mp_battery->write_outputs();

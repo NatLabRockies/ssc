@@ -848,8 +848,8 @@ static var_info vtab_battery_csp_outputs[] = {
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_current",             "Battery current",                                          "A",         "",                     "StatePack",       "",                           "",                               ""  },
     //{ SSC_OUTPUT,     SSC_ARRAY,     "batt_max_discharge_current",  "Battery estimated max dischargeable current",              "A",         "",                     "StatePack",       "",                           "",                               ""  },
     //{ SSC_OUTPUT,     SSC_ARRAY,     "batt_max_charge_current",     "Battery estimated max chargeable current",                 "A",         "",                     "StatePack",       "",                           "",                               ""  },
-    //{ SSC_OUTPUT,     SSC_ARRAY,     "batt_max_discharge_power",    "Battery estimated max dischargeable power",                "kW",        "",                     "StatePack",       "",                           "",                               ""  },
-    //{ SSC_OUTPUT,     SSC_ARRAY,     "batt_max_charge_power",       "Battery estimated max chargeable power ",                  "kW",        "",                     "StatePack",       "",                           "",                               ""  },
+    { SSC_OUTPUT,     SSC_ARRAY,     "batt_max_discharge_power",    "Battery estimated max dischargeable power",                "kW",        "",                     "StatePack",       "",                           "",                               ""  },
+    { SSC_OUTPUT,     SSC_ARRAY,     "batt_max_charge_power",       "Battery estimated max chargeable power ",                  "kW",        "",                     "StatePack",       "",                           "",                               ""  },
 
     // capacity
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_soc",                 "Battery state of charge",                                  "%",         "",                     "StatePack",       "",                           "",                               ""  },
@@ -892,7 +892,7 @@ static var_info vtab_battery_csp_outputs[] = {
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_rainflow_jlt",        "Battery rainflow number of turning points",                  "",          "",                     "StateCell",        "",                           "",                               ""  },
     //{ SSC_INOUT,        SSC_ARRAY,      "battery_rainflow_peaks",      "Battery rainflow peaks of cycle_DOD",                              "[%]",       "",                     "StateCell",        "",                           "",                               ""  },
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_q_relative_calendar", "Battery relative capacity due to calendar effects",          "%",         "",                     "StateCell",        "",                           "",                               ""  },
-    { SSC_OUTPUT,     SSC_ARRAY,     "day_age_of_battery",        "Battery day age of battery",                                 "day",       "",                     "StateCell",        "",                           "",                               ""  },
+    { SSC_OUTPUT,     SSC_ARRAY,     "day_age_of_battery",          "Battery day age of battery",                                 "day",       "",                     "StateCell",        "",                           "",                               ""  },
     //{ SSC_OUTPUT,     SSC_ARRAY,     "battery_dq_relative_calendar_old",  "Battery change in capacity of last time step",               "%",         "",                     "StateCell",        "",                           "",                               ""  },
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_DOD_max",             "Battery max DOD of battery for current day",                 "%",      "Cycles for Life Model",   "StateCell",        "",                           "",                               ""  },
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_DOD_min",             "Battery min DOD of battery for current day",                 "%",      "Cycles for Life Model",   "StateCell",        "",                           "",                               ""  },
@@ -2241,10 +2241,6 @@ public:
             batt_storage = std::unique_ptr<battstor>(new battstor(*this->get_var_table(),
                 /*setup_model*/ true, nrec_battery, 1.0 / steps_per_hour,
                 /*batt_vars_in*/ nullptr));
-            //batt_storage = std::make_shared<battstor>(*m_vartab, is_battery_included, nrec_battery, 1.0 / steps_per_hour);
-            /*battery = std::unique_ptr<C_csp_battery>(new C_csp_battery(batt_storage->battery_model,
-                batt_storage->batt_vars->batt_chem, batt_storage->batt_vars->batt_life_model,
-                1.0 / steps_per_hour));*/
             battery = std::unique_ptr<C_csp_battery>(new C_csp_battery(batt_storage.get(), 1.0 / steps_per_hour));
 
             int analysis_period = as_integer("analysis_period");
@@ -2259,8 +2255,8 @@ public:
 
             //battery->mc_reported_outputs.assign(C_csp_battery::I_dischargeable, allocate("batt_max_discharge_current", batt_lifetime_allocation), batt_lifetime_allocation);
             //battery->mc_reported_outputs.assign(C_csp_battery::I_chargeable, allocate("batt_max_charge_current", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::P_dischargeable, allocate("batt_max_discharge_power", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::P_chargeable, allocate("batt_max_charge_power", batt_lifetime_allocation), batt_lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::P_dischargeable, allocate("batt_max_discharge_power", batt_lifetime_allocation), batt_lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::P_chargeable, allocate("batt_max_charge_power", batt_lifetime_allocation), batt_lifetime_allocation);
             battery->mc_reported_outputs.assign(C_csp_battery::SOC, allocate("battery_soc", batt_lifetime_allocation), batt_lifetime_allocation);
             battery->mc_reported_outputs.assign(C_csp_battery::q0, allocate("battery_q0", batt_lifetime_allocation), batt_lifetime_allocation);
             battery->mc_reported_outputs.assign(C_csp_battery::qmax_lifetime, allocate("battery_qmax_lifetime", batt_lifetime_allocation), batt_lifetime_allocation);
@@ -3296,8 +3292,9 @@ public:
             if (battery != nullptr) {
                 int nyears = as_integer("analysis_period");
                 ssc_number_t* batt_replacements = allocate("batt_bank_replacement", nyears);
-                batt_replacements[0] = battery->battery->getNumReplacementYear();  // First year is already accounted for in the simulation
-                battery->battery->resetReplacement();
+                //batt_replacements[0] = battery->battery->getNumReplacementYear();  // First year is already accounted for in the simulation
+                batt_replacements[0] = battery->battstor_csp->battery_model->getNumReplacementYear();  // First year is already accounted for in the simulation
+                battery->battstor_csp->battery_model->resetReplacement();
 
                 size_t n_battery_target = 0;
                 ssc_number_t* dis_battery_target = as_array("disp_batt_target", &n_battery_target);
@@ -3320,8 +3317,8 @@ public:
                         time_end += time_step;
                         time_local[0] = time_end;
                     }
-                    batt_replacements[y] = battery->battery->getNumReplacementYear();
-                    battery->battery->resetReplacement();
+                    batt_replacements[y] = battery->battstor_csp->battery_model->getNumReplacementYear();
+                    battery->battstor_csp->battery_model->resetReplacement();
                 }
 
                 // Handle annual accumulation of battery energy discharge for each year of the simulation

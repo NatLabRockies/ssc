@@ -162,8 +162,9 @@ private:
         std::vector<operations_research::MPConstraint*> pv_generation_limit;
 
         // ============== Battery Storage (if applicable) ====================
-        operations_research::MPConstraint* batt_soc_balance0;                   // only t=0 needs to be updated
+        std::vector<operations_research::MPConstraint*> battery_soc_balance;
         std::vector<operations_research::MPConstraint*> battery_charge_generation_limit;
+        operations_research::MPConstraint* battery_cycle_count;
 
         void resize(int ntimeints) {
             receiver_startup_time_req.resize(ntimeints);
@@ -183,6 +184,8 @@ private:
             storage_minimum_cycle_operating.resize(ntimeints);
 
             pv_generation_limit.resize(ntimeints);
+
+            battery_soc_balance.resize(ntimeints);
             battery_charge_generation_limit.resize(ntimeints);
         }
     } constraints;
@@ -239,16 +242,15 @@ public:
 
         // Battery storage parameters
         bool is_battery_included;           //[-] Is there battery storage within the system?
-        double batt_capacity;            //[MWh] Battery storage capacity
-        double batt_soc_min;             //[-] Minimum state of charge of the battery storage as a fraction of total capacity
-        double batt_soc_max;             //[-] Maximum state of charge of the battery storage as a fraction of total capacity
-        double batt_charge_power_max;    //[MW] Maximum battery charge power
-        double batt_discharge_power_max; //[MW] Maximum battery discharge power
-        double batt_charge_efficiency;   //[-] Battery storage charge efficiency
-        double batt_discharge_efficiency;//[-] Battery storage discharge efficiency
-        double batt_charge_cost;         //[$/MWh] Cost to charge battery storage
-        double batt_discharge_cost;      //[$/MWh] Cost to discharge battery storage
-        double batt_lifecycle_cost;      //[$/MWhdc-cycle] Lifecycle cost of battery storage per MWh of discharge energy, accounting for degradation from cycling
+        double batt_soc_min;                //[-] Minimum state of charge of the battery storage as a fraction of total capacity
+        double batt_soc_max;                //[-] Maximum state of charge of the battery storage as a fraction of total capacity
+        double batt_charge_power_max;       //[MW] Maximum battery charge power
+        double batt_discharge_power_max;    //[MW] Maximum battery discharge power
+        double batt_charge_efficiency;      //[-] Battery storage charge efficiency
+        double batt_discharge_efficiency;   //[-] Battery storage discharge efficiency
+        double batt_charge_cost;            //[$/MWh] Cost to charge battery storage
+        double batt_discharge_cost;         //[$/MWh] Cost to discharge battery storage
+        double batt_lifecycle_cost;         //[$/MWhdc-cycle] Lifecycle cost of battery storage per MWh of discharge energy, accounting for degradation from cycling
 
         // PV generation parameters
         bool is_pv_included;                //[-] Is there PV generation within the system?
@@ -301,7 +303,6 @@ public:
             hsu_cost = 10.0;
 
             is_battery_included = false;
-            batt_capacity = 0.0;
             batt_soc_min = 0.0;
             batt_soc_max = 0.0;
             batt_charge_power_max = 0.0;
@@ -442,6 +443,7 @@ public:
 
         double e_tes0;                      //[MWht] current stored energy capacity
 
+        double batt_capacity0;              //[MWht] battery storage capacity at the initial time step
         double batt_soc0;                   //[-] battery storage state of charge at the initial time step
 
         s_init_conditions() {
@@ -461,6 +463,7 @@ public:
 
             e_tes0 = std::numeric_limits<double>::quiet_NaN();
 
+            batt_capacity0 = std::numeric_limits<double>::quiet_NaN();
             batt_soc0 = std::numeric_limits<double>::quiet_NaN();
         };
 

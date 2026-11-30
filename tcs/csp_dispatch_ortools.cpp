@@ -119,33 +119,14 @@ void csp_dispatch_ortools::init(double cycle_q_dot_des, double cycle_eta_des, do
     //Battery storage parameters
     if (pointers.battery != NULL) {
         params.is_battery_included = true;
-        //double min_soc = pointers.battery->battery->SOC_min();
-        double min_soc = pointers.battery->battstor_csp->batt_vars->batt_minimum_SOC / 100.0;
-        params.batt_soc_min = min_soc;
-        //double max_soc = pointers.battery->battery->SOC_max();
-        double max_soc = pointers.battery->battstor_csp->batt_vars->batt_maximum_SOC / 100.0;
-        params.batt_soc_max = max_soc;
-        //params.batt_soc_min = min_soc * 0.01;      // TODO: We could make these percentages within the dispatch model
-        //params.batt_soc_max = max_soc * 0.01;
-        //params.batt_capacity = pointers.battery->battery->energy_max(100.0, 0.0) / 1.e3; // [kWh] -> [MWh]
-        params.batt_capacity = pointers.battery->battstor_csp->batt_vars->batt_kwh / 1.e3; // [kWh] -> [MWh]
-
-        //battery_state state = pointers.battery->battstor_csp->battery;
-        battery_params batt_params = pointers.battery->battery->get_params();
-        double crate = batt_params.voltage->dynamic.C_rate;
-
-        /*double battery_max = pointers.battery->battery->nominal_energy() * crate;
-        params.batt_charge_power_max = battery_max / 1.e3;*/
+        // TODO: We could make these percentages within the dispatch model
+        params.batt_soc_min = pointers.battery->battstor_csp->batt_vars->batt_minimum_SOC / 100.0;
+        params.batt_soc_max = pointers.battery->battstor_csp->batt_vars->batt_maximum_SOC / 100.0;
+        //params.batt_capacity = pointers.battery->battstor_csp->batt_vars->batt_kwh / 1.e3; // [kWh] -> [MWh]  // Removing because battery capacity updates over time.
         params.batt_charge_power_max = pointers.battery->battstor_csp->batt_vars->batt_power_charge_max_kwac / 1.e3;
         params.batt_discharge_power_max = pointers.battery->battstor_csp->batt_vars->batt_power_discharge_max_kwac / 1.e3;
-
-        // TODO: These are not going to work if the initial SOC near the bounds
-        //params.batt_charge_power_max = std::abs(pointers.battery->battery->calculate_max_charge_kw() / 1.e3);   // kW -> MW
-        //params.batt_discharge_power_max = pointers.battery->battery->calculate_max_discharge_kw() / 1.e3; // kW -> MW
-
-        // TODO: update the parameters below.
-        params.batt_charge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_ac_dc_efficiency / 100.0;        //0.99; // 0.938;
-        params.batt_discharge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0;//0.99; // 0.938;
+        params.batt_charge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_ac_dc_efficiency / 100.0;
+        params.batt_discharge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0;
         // batt_charge_cost, batt_discharge_cost, and batt_lifecycle_cost are now set via s_params::set_user_params()
         // prior to init() being called. If not explicitly set by the user, these default to 0.0 (see s_params constructor).
     }
@@ -169,7 +150,9 @@ void csp_dispatch_ortools::init(double cycle_q_dot_des, double cycle_eta_des, do
     init_conditions.wdot_pb0 = 0.0;
 
     if (params.is_battery_included) {
-        init_conditions.batt_soc0 = pointers.battery->battery->SOC() / 100.0;
+        battery_t* battery = pointers.battery->battstor_csp->battery_model;
+        init_conditions.batt_capacity0 = battery->charge_maximum() * battery->V_nominal() / 1.e6; // [Ah] * [V] -> [Wh] -> [MWh]
+        init_conditions.batt_soc0 = battery->get_state().capacity->SOC / 100.0;
     }
 
     // All constant parameter values must be set before building the model
@@ -994,17 +977,17 @@ void csp_dispatch_ortools::build_dispatch_model()
             c = solver->MakeRowConstraint(name);
             c->SetCoefficient(cont_vars.pchar[t], P["delta"] * P["b_charge_eff"]);
             c->SetCoefficient(cont_vars.pdis[t], -(P["delta"] / P["b_discharge_eff"]));
-            c->SetCoefficient(cont_vars.soc[t],  -P["C_bat"]);
+            c->SetCoefficient(cont_vars.soc[t],  -init_conditions.batt_capacity0);
 
             double rhs = 0.;
             if (t > 0) {
-                c->SetCoefficient(cont_vars.soc[t - 1], P["C_bat"]);
+                c->SetCoefficient(cont_vars.soc[t - 1], init_conditions.batt_capacity0);
             }
             else {
-                rhs += -init_conditions.batt_soc0 * P["C_bat"];  //initial battery charge (MWh)
-                constraints.batt_soc_balance0 = c;
+                rhs += -init_conditions.batt_soc0 * init_conditions.batt_capacity0;  //initial battery charge (MWh)
             }
             c->SetBounds(rhs, rhs);
+            constraints.battery_soc_balance[t] = c;
         }
 
         // Battery cycle count
@@ -1014,9 +997,10 @@ void csp_dispatch_ortools::build_dispatch_model()
             c = solver->MakeRowConstraint(name);
             c->SetCoefficient(cont_vars.batt_cycle_count, -1.0);
             for (int t = 0; t < m_nstep_opt; ++t) {
-                c->SetCoefficient(cont_vars.pdis[t], P["delta"] / P["C_bat"]);
+                c->SetCoefficient(cont_vars.pdis[t], P["delta"] / init_conditions.batt_capacity0);
             }
             c->SetUB(0.0);
+            constraints.battery_cycle_count = c;
         }
 
         // Created here because it depends on w_lim, which is a time series input
@@ -1122,8 +1106,14 @@ void csp_dispatch_ortools::update_initial_conditions(double q_dot_to_pb, double 
         init_conditions.e_tes0 = params.e_tes_max;
 
     if (params.is_battery_included) {
-        // TODO: should we update battery capacity over time as well?
-        init_conditions.batt_soc0 = pointers.battery->battery->SOC() / 100.0;
+        battery_t* battery = pointers.battery->battstor_csp->battery_model;
+        init_conditions.batt_capacity0 = battery->charge_maximum() * battery->V_nominal() / 1.e6; // [Ah] * [V] -> [Wh] -> [MWh]
+        init_conditions.batt_soc0 = battery->get_state().capacity->SOC / 100.0;
+        // Force it to be within the min/max bounds of the battery
+        if (init_conditions.batt_soc0 < params.batt_soc_min)
+            init_conditions.batt_soc0 = params.batt_soc_min;
+        if (init_conditions.batt_soc0 > params.batt_soc_max)
+            init_conditions.batt_soc0 = params.batt_soc_max;
     }
 }
 
@@ -1285,7 +1275,6 @@ void csp_dispatch_ortools::s_params::create_parameter_map(unordered_map<std::str
     }
 
     if (is_battery_included) {
-        param_map["C_bat"] = batt_capacity;
         param_map["b_soc_min"] = batt_soc_min;
         param_map["b_soc_max"] = batt_soc_max;
         param_map["b_charge_pow_max"] = batt_charge_power_max;
@@ -1627,10 +1616,26 @@ void csp_dispatch_ortools::update_constraints(unordered_map<std::string, double>
 
     if (params.is_battery_included) {
         // ******************* Battery constraints *******************
-        // Battery state of charge balance
+        // Battery state of charge balance (Energy in, out, and stored in the Battery must balance.)
         // delta * ( charge_eff * pchar[t] - (1 / discharge_eff) * pdis[t] ) / capacity = soc[t] - soc[t-1]
-        // Update initial condition
-        constraints.batt_soc_balance0->SetBounds(-init_conditions.batt_soc0 * P["C_bat"], -init_conditions.batt_soc0 * P["C_bat"]);
+        for (int t = 0; t < m_nstep_opt; ++t) {
+            constraints.battery_soc_balance[t]->SetCoefficient(cont_vars.soc[t], -init_conditions.batt_capacity0);
+            double rhs = 0.;
+            if (t > 0) {
+                constraints.battery_soc_balance[t]->SetCoefficient(cont_vars.soc[t - 1], init_conditions.batt_capacity0);
+            }
+            else {
+                rhs += -init_conditions.batt_soc0 * init_conditions.batt_capacity0;  //initial battery charge (MWh)
+            }
+            constraints.battery_soc_balance[t]->SetBounds(rhs, rhs);
+        }
+
+        // Battery cycle count
+        // batt_cycle_count >= delta / capacity * sum ( pdis[t] ) over t
+        for (int t = 0; t < m_nstep_opt; ++t) {
+            constraints.battery_cycle_count->SetCoefficient(cont_vars.pdis[t], P["delta"] / init_conditions.batt_capacity0);
+        }
+
         // Battery charge and discharge limits
         // b_charge[t] <= b_pow_max * y_b_charge[t]
         // b_discharge[t] <= b_pow_max * y_b_discharge[t]

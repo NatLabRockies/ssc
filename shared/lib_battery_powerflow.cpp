@@ -676,17 +676,17 @@ void BatteryPowerFlow::calculateDCConnected()
         ac_loss_percent *= (1 - m_BatteryPower->acXfmrLoadLoss);
     }
 
-    double P_ac_losses = 0.0; // These are reported by the loss variables in the system model, just record here for powerflow calcs
+    double P_ac_losses = 0.0; // These are reported by the loss variables in the system model, just record here for power flow calcs
 
     // Quantities are DC in KW unless otherwise specified
     double P_pv_to_batt_dc, P_grid_to_batt_dc, P_pv_to_inverter_dc;
     P_pv_to_batt_dc = P_grid_to_batt_dc = P_pv_to_inverter_dc = 0;
-    double P_system_loss_dc = m_BatteryPower->powerSystemLoss; // Units of power sytem loss match battery connection type, see help for details
+    double P_system_loss_dc = m_BatteryPower->powerSystemLoss; // Units of power system loss match battery connection type, see help for details
 
     // Dispatch code treats these independetly, here we only need to know the smaller number
     double P_grid_limit_ac = std::fmin(m_BatteryPower->powerInterconnectionLimit, m_BatteryPower->powerCurtailmentLimit);
 
-	// The battery power and PV power are initially DC, which must be converted to AC for powerflow
+	// The battery power and PV power are initially DC, which must be converted to AC for power flow
 	double P_battery_dc_pre_bms = m_BatteryPower->powerBatteryDC;
 	double P_battery_dc = m_BatteryPower->powerBatteryDC;
 	double P_pv_dc = m_BatteryPower->powerSystem;

@@ -117,7 +117,7 @@ private:
 * \brief
 *
 *  The BatteryPower structure contains all of the power flow components for a battery simulation
-*  The structure also contains information about the single point efficiecies required to convert power from one form to another
+*  The structure also contains information about the single point efficiencies required to convert power from one form to another
 *  Power quantities in BatteryPower are either all AC or all DC depending on which part of the controller is looking at it
 */
 struct BatteryPower
@@ -144,7 +144,7 @@ public:
 
     /*
      * Multiply or divide by dc efficiency for discharging or charging
-     * Auxiliary discharging losses are applied to the battery, chargingand idle losses to PV or grid
+     * Auxiliary discharging losses are applied to the battery, charging and idle losses to PV or grid
      */
     double adjustForDCEfficiencies(double power, double loss);
 

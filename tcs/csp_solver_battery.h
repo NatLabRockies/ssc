@@ -122,11 +122,9 @@ public:
     };
 
     double dt_hr = 1.0;
-    int control_mode = 1;
     battstor* battstor_csp = nullptr;
-    int chem = 0;                           // battery_params::CHEM value, used in write_outputs
-    int life_model = 0;                     // lifetime_params::MODEL_CHOICE value, used in write_outputs
-    C_csp_reported_outputs mc_reported_outputs;
+    C_csp_reported_outputs mc_reported_outputs;     
+
 
     C_csp_battery(battstor* batt_storage, double dt_hr_in); 
 

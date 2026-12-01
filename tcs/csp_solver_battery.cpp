@@ -109,8 +109,6 @@ static C_csp_reported_outputs::S_output_info S_output_info[] =
 
 C_csp_battery::C_csp_battery(battstor* batt_storage, double dt_hr_in) {
     battstor_csp = batt_storage;
-    chem = batt_storage->batt_vars->batt_chem;
-    life_model = batt_storage->batt_vars->batt_life_model;
     dt_hr = dt_hr_in;
     mc_reported_outputs.construct(S_output_info);
 };
@@ -160,7 +158,7 @@ void C_csp_battery::write_outputs() {
     //mc_reported_outputs.value(C_csp_battery::percent_unavailable_prev, cap->percent_unavailable_prev);     // [%] Percent of system that was down last step
     //mc_reported_outputs.value(C_csp_battery::chargeChange, cap->chargeChange);             // [0/1] Whether charge mode changed since last step
 
-    if (chem == battery_params::CHEM::LEAD_ACID) {
+    if (battstor_csp->batt_vars->batt_chem == battery_params::CHEM::LEAD_ACID) {
         mc_reported_outputs.value(C_csp_battery::q1_0, cap->leadacid.q1_0);                // [Ah] Lead acid - Cell charge available
         mc_reported_outputs.value(C_csp_battery::q2_0, cap->leadacid.q2_0);                // [Ah] Lead acid - Cell charge bound
         mc_reported_outputs.value(C_csp_battery::qn, cap->leadacid.q1);                    // [Ah] Lead acid - Cell capacity at n-hr discharge rate
@@ -190,7 +188,7 @@ void C_csp_battery::write_outputs() {
     mc_reported_outputs.value(C_csp_battery::rainflow_Ylt, lifetime->cycle->rainflow_Ylt);         // [%] Rainflow cycle range of last half cycle
     mc_reported_outputs.value(C_csp_battery::rainflow_jlt, lifetime->cycle->rainflow_jlt);         // [1] Rainflow number of turning points
     //mc_reported_outputs.value(rainflow_peaks,             // [%] Rainflow peaks of cycle_DOD
-    if (life_model == lifetime_params::CALCYC) {
+    if (battstor_csp->batt_vars->batt_life_model == lifetime_params::CALCYC) {
         mc_reported_outputs.value(C_csp_battery::q_relative_calendar, lifetime->calendar->q_relative_calendar);            // [%] Relative capacity due to calendar effects
         mc_reported_outputs.value(C_csp_battery::dq_relative_calendar_old, lifetime->calendar->dq_relative_calendar_old);  // [%] Change in capacity of last time step
     }
@@ -201,7 +199,7 @@ void C_csp_battery::write_outputs() {
         mc_reported_outputs.value(C_csp_battery::cum_dt, lifetime->cycle->cum_dt);                 // [day] Elapsed time for current day
     }
 
-    if (life_model == lifetime_params::NMC) {
+    if (battstor_csp->batt_vars->batt_life_model == lifetime_params::NMC) {
         mc_reported_outputs.value(C_csp_battery::q_relative_li, lifetime->nmc_li_neg->q_relative_li);      // [%] Relative capacity due to loss of lithium inventory
         mc_reported_outputs.value(C_csp_battery::q_relative_neg, lifetime->nmc_li_neg->q_relative_neg);    // [%] Relative capacity due to loss of anode material
         mc_reported_outputs.value(C_csp_battery::dq_relative_li1, lifetime->nmc_li_neg->dq_relative_li1);  // [1] Cumulative capacity change from time-dependent Li loss

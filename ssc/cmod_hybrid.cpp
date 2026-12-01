@@ -491,10 +491,9 @@ public:
                 ssc_module_hybridize(module);
 
                 var_table& input = compute_module_inputs->table;
-                //ssc_data_set_array(static_cast<ssc_data_t>(&input), "gen", pGen, (int)genLength);
                 ssc_data_set_array(static_cast<ssc_data_t>(&input), "anc_elec_output", pGen, (int)genLength);
-                ssc_data_set_number(static_cast<ssc_data_t>(&input), "system_use_lifetime_output", 1); // for fuelcell_annual_energy_discharged   // FIXME: remove?
-                ssc_data_set_number(static_cast<ssc_data_t>(&input), "en_batt", 1); // TODO: should this be done at UI level?
+                ssc_data_set_number(static_cast<ssc_data_t>(&input), "system_use_lifetime_output", 1);  // FIXME: remove?
+                ssc_data_set_number(static_cast<ssc_data_t>(&input), "en_batt", 1);
 
                 // merge in hybrid var_table for configurations where battery and fuel cell dispatch are combined and not in the technology bin
                 std::string hybridVarTable("Hybrid");
@@ -564,34 +563,21 @@ public:
                 ssc_number_t* pEnergyNet = ((var_table*)compute_module_outputs)->allocate("cf_energy_net", analysisPeriod + 1);
                 ssc_number_t* pDegradation = ((var_table*)compute_module_outputs)->allocate("cf_degradation", analysisPeriod + 1);
 
-                bool system_use_lifetime_output = false;
-                if (system_use_lifetime_output > 0) { // e.g. pvsamv1
-                    size_t timestepsPerYear = len / analysisPeriod;
-                    for (int i = 0; i < analysisPeriod; i++) {
-                        pDegradation[i + 1] = 1.0;
-                        pEnergyNet[i + 1] = 0;
-                        for (size_t j = 0; j < timestepsPerYear; j++) { // steps per year
-                            pEnergyNet[i + 1] += curGen[i * timestepsPerYear + j] * currentTimeStepsPerHour; // power to energy
-                        }
-                    }
+                size_t count_degrad = 0;
+                ssc_number_t* degrad = input.as_array("degradation", &count_degrad);
+                if (compute_module == "custom_generation")
+                    input.assign("generic_degradation", *input.lookup("degradation"));
+                if (count_degrad == 1) {
+                    for (int i = 1; i <= analysisPeriod; i++)
+                        pDegradation[i] = pow((1.0 - degrad[0] / 100.0), i - 1);
                 }
-                else {
-                    size_t count_degrad = 0;
-                    ssc_number_t* degrad = input.as_array("degradation", &count_degrad);
-                    if (compute_module == "custom_generation")
-                        input.assign("generic_degradation", *input.lookup("degradation"));
-                    if (count_degrad == 1) {
-                        for (int i = 1; i <= analysisPeriod; i++)
-                            pDegradation[i] = pow((1.0 - degrad[0] / 100.0), i - 1);
-                    }
-                    else if (count_degrad > 0) {
-                        for (int i = 0; i < analysisPeriod && i < (int)count_degrad; i++)
-                            pDegradation[i + 1] = (1.0 - degrad[i] / 100.0);
-                    }
-                    ssc_number_t first_year_energy = ((var_table*)compute_module_outputs)->as_double("annual_energy"); // first year energy value
-                    for (int i = 1; i <= analysisPeriod; i++) {
-                        pEnergyNet[i] = first_year_energy * pDegradation[i];
-                    }
+                else if (count_degrad > 0) {
+                    for (int i = 0; i < analysisPeriod && i < (int)count_degrad; i++)
+                        pDegradation[i + 1] = (1.0 - degrad[i] / 100.0);
+                }
+                ssc_number_t first_year_energy = ((var_table*)compute_module_outputs)->as_double("annual_energy"); // first year energy value
+                for (int i = 1; i <= analysisPeriod; i++) {
+                    pEnergyNet[i] = first_year_energy * pDegradation[i];
                 }
 
                 // production O and M conversion to $
@@ -625,13 +611,17 @@ public:
                 // resize annual outputs
                 size_t arr_length = analysisPeriod + 1;
                 ssc_number_t yr_0_value = 0.0;
+                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_from_system", arr_length, yr_0_value);
+                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_from_grid", arr_length, yr_0_value);
                 prepend_to_output((var_table*)compute_module_outputs, "batt_bank_replacement", arr_length, yr_0_value);
-                //prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_energy", arr_length, yr_0_value);
+                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_energy", arr_length, yr_0_value);
                 prepend_to_output((var_table*)compute_module_outputs, "batt_annual_discharge_energy", arr_length, yr_0_value);
-                //prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_from_system", arr_length, yr_0_value);
+                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_energy_loss", arr_length, yr_0_value);
 
                 size_t count_gen;
                 ssc_number_t* gen = ((var_table*)compute_module_outputs)->as_array("gen", &count_gen);
+                size_t count_batt_power;
+                ssc_number_t* batt_power = ((var_table*)compute_module_outputs)->as_array("battery_power", &count_batt_power);
                 size_t count_degrade;
                 ssc_number_t* cf_degradation = ((var_table*)compute_module_outputs)->as_array("cf_degradation", &count_degrade);
                 idx = 0;
@@ -640,10 +630,10 @@ public:
                         for (size_t sph = 0; sph < maximumTimeStepsPerHour; sph++) {
                             size_t offset = sph / maximumTimeStepsPerHour / currentTimeStepsPerHour;
                             if (offset > currentTimeStepsPerHour) offset = currentTimeStepsPerHour;
-                            if (count_gen == genLength)
-                                pGen[idx] += gen[idx]; // lifetime output with degradation and availability
-                            else
-                                pGen[idx] += gen[h + offset] * cf_degradation[y];
+                            if (count_gen == genLength && count_batt_power == genLength)
+                                pGen[idx] += gen[idx] + batt_power[idx]; // lifetime output with degradation and availability
+                            else if (count_batt_power == genLength)
+                                pGen[idx] += gen[h + offset] * cf_degradation[y] + batt_power[idx]; // TODO: should battery power be degraded?
                             idx++;
                         }
                     }

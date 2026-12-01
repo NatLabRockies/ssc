@@ -1021,6 +1021,7 @@ void csp_dispatch_ortools::build_dispatch_model()
             if (params.is_pv_included) c->SetCoefficient(cont_vars.w_pv[t], 1.0);
 
             if (params.is_battery_included) c->SetCoefficient(cont_vars.pchar[t], -1.0);
+            if (params.is_battery_included) c->SetCoefficient(bin_vars.ybchar[t], -params.sys_par_fixed); // If battery is charging, system fixed parasitic must be covered by the system.
             c->SetLB(0.0);
             constraints.battery_charge_generation_limit[t] = c;
         }

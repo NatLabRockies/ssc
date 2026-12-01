@@ -837,8 +837,24 @@ static var_info _cm_vtab_tcsmolten_salt[] = {
 
 static var_info vtab_battery_csp_outputs[] = {
 
+    // single value metrics
+    { SSC_OUTPUT,     SSC_NUMBER,     "average_battery_conversion_efficiency",      "Battery average cycle conversion efficiency",           "%",        "",                      "Annual",        "",                           "",                               "" },
+    { SSC_OUTPUT,     SSC_NUMBER,     "average_battery_roundtrip_efficiency",       "Battery average roundtrip efficiency",                  "%",        "",                      "Annual",        "",                           "",                               "" },
+    { SSC_OUTPUT,     SSC_NUMBER,     "batt_system_charge_percent",                 "Battery charge energy charged from system",             "%",        "",                      "Annual",        "",                           "",                               "" },
+    { SSC_OUTPUT,     SSC_NUMBER,     "batt_grid_charge_percent",                   "Battery charge energy charged from grid",             "%",        "",                      "Annual",        "",                           "",                               "" },
+
+
     // Annual battery outputs
-    { SSC_OUTPUT,     SSC_ARRAY,     "batt_annual_discharge_energy","Battery annual energy discharged",                         "kWh",      "",                      "Battery",       "",                           "",                               "" },
+    // TODO: add battery outputs...
+    { SSC_OUTPUT,     SSC_ARRAY,     "batt_annual_charge_from_system",    "Battery annual energy charged from system",          "kWh",      "",                      "Battery",       "",                           "",                               "" },
+    { SSC_OUTPUT,     SSC_ARRAY,     "batt_annual_charge_from_grid",      "Battery annual energy charged from grid",            "kWh",      "",                      "Battery",       "",                           "",                               "" },
+    { SSC_OUTPUT,     SSC_ARRAY,     "batt_annual_charge_energy",         "Battery annual energy charged",                      "kWh",      "",                      "Battery",       "",                           "",                               "" },
+    { SSC_OUTPUT,     SSC_ARRAY,     "batt_annual_discharge_energy",      "Battery annual energy discharged",                   "kWh",      "",                      "Battery",       "",                           "",                               "" },
+    { SSC_OUTPUT,     SSC_ARRAY,     "batt_annual_energy_loss",           "Battery annual energy loss",                         "kWh",      "",                      "Battery",       "",                           "",                               "" },
+    //{ SSC_OUTPUT,     SSC_ARRAY,     "batt_annual_energy_system_loss",    "Battery annual system energy loss",                  "kWh",      "",                      "Battery",       "",                           "",                               "" },
+    //{ SSC_OUTPUT,     SSC_ARRAY,     "annual_export_to_grid_energy",      "Annual energy exported to grid",                     "kWh",      "",                      "Battery",       "",                           "",                               "" },
+    //{ SSC_OUTPUT,     SSC_ARRAY,     "annual_import_to_grid_energy",      "Annual energy imported from grid",                   "kWh",      "",                      "Battery",       "",                           "",                               "" },
+
 
     // battery pack
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_voltage",             "Battery voltage",                                          "V",         "",                     "StatePack",       "",                           "",                               ""  },
@@ -2244,81 +2260,81 @@ public:
             battery = std::unique_ptr<C_csp_battery>(new C_csp_battery(batt_storage.get(), 1.0 / steps_per_hour));
 
             int analysis_period = as_integer("analysis_period");
-            int batt_lifetime_allocation = n_steps_fixed * analysis_period;
+            int lifetime_allocation = n_steps_fixed * analysis_period;
 
             // TODO: Go through the outputs and determine which ones we actually want to report.
-            battery->mc_reported_outputs.assign(C_csp_battery::Voltage, allocate("battery_voltage", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::Power, allocate("battery_power", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::Capacity, allocate("battery_capacity", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::MaxCapacity, allocate("battery_max_capacity", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::Current, allocate("battery_current", batt_lifetime_allocation), batt_lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::Voltage, allocate("battery_voltage", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::Power, allocate("battery_power", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::Capacity, allocate("battery_capacity", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::MaxCapacity, allocate("battery_max_capacity", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::Current, allocate("battery_current", lifetime_allocation), lifetime_allocation);
 
-            //battery->mc_reported_outputs.assign(C_csp_battery::I_dischargeable, allocate("batt_max_discharge_current", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::I_chargeable, allocate("batt_max_charge_current", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::P_dischargeable, allocate("batt_max_discharge_power", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::P_chargeable, allocate("batt_max_charge_power", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::SOC, allocate("battery_soc", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q0, allocate("battery_q0", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::qmax_lifetime, allocate("battery_qmax_lifetime", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::qmax_thermal, allocate("battery_qmax_thermal", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::cell_current, allocate("battery_cell_current", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::I_loss, allocate("battery_current_loss", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::charge_mode, allocate("battery_charge_mode", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::SOC_prev, allocate("battery_SOC_prev", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::prev_charge, allocate("battery_prev_charge", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::percent_unavailable, allocate("battery_percent_unavailable", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::percent_unavailable_prev, allocate("battery_percent_unavailable_prev", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::chargeChange, allocate("battery_chargeChange", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q1_0, allocate("battery_q1_0", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q2_0, allocate("battery_q2_0", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::qn, allocate("battery_qn", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q2, allocate("battery_q2", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::cell_voltage, allocate("battery_cell_voltage", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_thermal, allocate("battery_q_relative_thermal", batt_lifetime_allocation), batt_lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::I_dischargeable, allocate("batt_max_discharge_current", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::I_chargeable, allocate("batt_max_charge_current", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::P_dischargeable, allocate("batt_max_discharge_power", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::P_chargeable, allocate("batt_max_charge_power", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::SOC, allocate("battery_soc", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q0, allocate("battery_q0", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::qmax_lifetime, allocate("battery_qmax_lifetime", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::qmax_thermal, allocate("battery_qmax_thermal", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::cell_current, allocate("battery_cell_current", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::I_loss, allocate("battery_current_loss", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::charge_mode, allocate("battery_charge_mode", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::SOC_prev, allocate("battery_SOC_prev", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::prev_charge, allocate("battery_prev_charge", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::percent_unavailable, allocate("battery_percent_unavailable", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::percent_unavailable_prev, allocate("battery_percent_unavailable_prev", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::chargeChange, allocate("battery_chargeChange", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q1_0, allocate("battery_q1_0", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q2_0, allocate("battery_q2_0", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::qn, allocate("battery_qn", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q2, allocate("battery_q2", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::cell_voltage, allocate("battery_cell_voltage", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_thermal, allocate("battery_q_relative_thermal", lifetime_allocation), lifetime_allocation);
 
-            battery->mc_reported_outputs.assign(C_csp_battery::T_batt, allocate("battery_temperature", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::T_room, allocate("battery_T_room", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::heat_dissipated, allocate("battery_heat_dissipated", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::T_batt_prev, allocate("battery_T_batt_prev", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q_relative, allocate("battery_q_relative", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_cycle, allocate("battery_q_relative_cycle", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::n_cycles, allocate("battery_n_cycles", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::cycle_range, allocate("battery_cycle_range", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::cycle_DOD, allocate("battery_cycle_DOD", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::cycle_counts, allocate("battery_cycle_counts", batt_lifetime_allocation), batt_lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::T_batt, allocate("battery_temperature", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::T_room, allocate("battery_T_room", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::heat_dissipated, allocate("battery_heat_dissipated", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::T_batt_prev, allocate("battery_T_batt_prev", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q_relative, allocate("battery_q_relative", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_cycle, allocate("battery_q_relative_cycle", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::n_cycles, allocate("battery_n_cycles", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::cycle_range, allocate("battery_cycle_range", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::cycle_DOD, allocate("battery_cycle_DOD", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::cycle_counts, allocate("battery_cycle_counts", lifetime_allocation), lifetime_allocation);
 
-            battery->mc_reported_outputs.assign(C_csp_battery::average_range, allocate("battery_average_range", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::rainflow_Xlt, allocate("battery_rainflow_Xlt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::rainflow_Ylt, allocate("battery_rainflow_Ylt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::rainflow_jlt, allocate("battery_rainflow_jlt", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::rainflow_peaks, allocate("battery_rainflow_peaks", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_calendar, allocate("battery_q_relative_calendar", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::day_age_of_battery, allocate("day_age_of_battery", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_calendar_old, allocate("battery_dq_relative_calendar_old", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::DOD_max, allocate("battery_DOD_max", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::DOD_min, allocate("battery_DOD_min", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::cycle_DOD_max, allocate("battery_cycle_DOD_max", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::cum_dt, allocate("battery_cum_dt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_li, allocate("battery_q_relative_li", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_neg, allocate("battery_q_relative_neg", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_li1, allocate("battery_dq_relative_li1", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_li2, allocate("battery_dq_relative_li2", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_li3, allocate("battery_dq_relative_li3", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_neg, allocate("battery_dq_relative_neg", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::b1_dt, allocate("battery_b1_dt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::b2_dt, allocate("battery_b2_dt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::b3_dt, allocate("battery_b3_dt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::c0_dt, allocate("battery_c0_dt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::c2_dt, allocate("battery_c2_dt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::temp_dt, allocate("battery_temp_dt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_cal, allocate("battery_dq_relative_cal", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_cyc, allocate("battery_dq_relative_cyc", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::EFC, allocate("battery_EFC", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::EFC_dt, allocate("battery_EFC_dt", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::temp_avg, allocate("battery_temp_avg", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::loss_kw, allocate("battery_loss_kw", batt_lifetime_allocation), batt_lifetime_allocation);
-            //battery->mc_reported_outputs.assign(C_csp_battery::n_replacements, allocate("battery_n_replacements", batt_lifetime_allocation), batt_lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::indices_replaced, allocate("battery_indices_replaced", batt_lifetime_allocation), batt_lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::average_range, allocate("battery_average_range", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::rainflow_Xlt, allocate("battery_rainflow_Xlt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::rainflow_Ylt, allocate("battery_rainflow_Ylt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::rainflow_jlt, allocate("battery_rainflow_jlt", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::rainflow_peaks, allocate("battery_rainflow_peaks", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_calendar, allocate("battery_q_relative_calendar", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::day_age_of_battery, allocate("day_age_of_battery", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_calendar_old, allocate("battery_dq_relative_calendar_old", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::DOD_max, allocate("battery_DOD_max", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::DOD_min, allocate("battery_DOD_min", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::cycle_DOD_max, allocate("battery_cycle_DOD_max", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::cum_dt, allocate("battery_cum_dt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_li, allocate("battery_q_relative_li", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::q_relative_neg, allocate("battery_q_relative_neg", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_li1, allocate("battery_dq_relative_li1", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_li2, allocate("battery_dq_relative_li2", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_li3, allocate("battery_dq_relative_li3", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_neg, allocate("battery_dq_relative_neg", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::b1_dt, allocate("battery_b1_dt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::b2_dt, allocate("battery_b2_dt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::b3_dt, allocate("battery_b3_dt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::c0_dt, allocate("battery_c0_dt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::c2_dt, allocate("battery_c2_dt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::temp_dt, allocate("battery_temp_dt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_cal, allocate("battery_dq_relative_cal", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::dq_relative_cyc, allocate("battery_dq_relative_cyc", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::EFC, allocate("battery_EFC", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::EFC_dt, allocate("battery_EFC_dt", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::temp_avg, allocate("battery_temp_avg", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::loss_kw, allocate("battery_loss_kw", lifetime_allocation), lifetime_allocation);
+            //battery->mc_reported_outputs.assign(C_csp_battery::n_replacements, allocate("battery_n_replacements", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::indices_replaced, allocate("battery_indices_replaced", lifetime_allocation), lifetime_allocation);
         }
 
         // TODO: Only support battery if dispatch optimization is selected?
@@ -3321,21 +3337,106 @@ public:
                     battery->battstor_csp->battery_model->resetReplacement();
                 }
 
-                // Handle annual accumulation of battery energy discharge for each year of the simulation
+                // TODO: This should be handled within the csp_solver_battery... same with above operations...
+                // Handle annual accumulation of battery charge and discharge for each year of the simulation
                 size_t count = 0;
-                ssc_number_t* ts = as_array("battery_power", &count);
+                ssc_number_t* batt_power = as_array("battery_power", &count);
+                ssc_number_t* batt_losses = as_array("battery_loss_kw", &count);
+                ssc_number_t* anc_elec_output = as_array("anc_elec_output", &count);        // TODO: check assignment?
+                ssc_number_t* p_W_dot_net = as_array("P_out_net", &count);              //[MWe] NOTE: others are [kWe]
+
+                // Outputs
+                ssc_number_t* batt_annual_charge_from_system = allocate("batt_annual_charge_from_system", nyears);
+                ssc_number_t* batt_annual_charge_from_grid = allocate("batt_annual_charge_from_grid", nyears);
                 ssc_number_t* batt_annual_discharge_energy = allocate("batt_annual_discharge_energy", nyears);
-                double scale = sim_setup.m_report_step / 3600.0;    // [kW] * [hr] = [kWh]
+                ssc_number_t* batt_annual_charge_energy = allocate("batt_annual_charge_energy", nyears);
+                ssc_number_t* batt_annual_energy_loss = allocate("batt_annual_energy_loss", nyears);
+
+                double annual_charge_from_system = 0.0;
+                double annual_charge_from_grid = 0.0;
                 double annual_discharge = 0.0;
+                double annual_charge = 0.0;
+                double annual_energy_loss = 0.0;
+
+                size_t lt_idx;      // Lifetime index 
+                double sys_gen;     // System generation [kWe]
+                double scale = sim_setup.m_report_step / 3600.0;    // [kW] * [hr] = [kWh]
                 for (size_t y = 0; y < nyears; y++) {
                     for (size_t t = 0; t < n_steps_fixed / steps_per_hour; t++) {
-                        if (ts[t + y * n_steps_fixed / steps_per_hour] > 0.0) { // Only count discharge energy
-                            annual_discharge += ts[t + y * n_steps_fixed / steps_per_hour] * scale;    // [kWh]
+                        lt_idx = t + y * n_steps_fixed / steps_per_hour;
+                        if (batt_power[lt_idx] > 0.0) { // Battery discharging
+                            annual_discharge += batt_power[lt_idx] * scale;         // [kWh]
                         }
+                        else { // Battery charging
+                            annual_charge += -batt_power[lt_idx] * scale;           // [kWh] (sign change for positive accumulation)
+                            sys_gen = p_W_dot_net[t] * 1.e3 + anc_elec_output[t];
+                            if (-batt_power[lt_idx] <= sys_gen) {
+                                annual_charge_from_system += -batt_power[lt_idx] * scale;   // system charges battery
+                            }
+                            else if (sys_gen > 0.0) { // charge power is greater than system generation and positive system generation
+                                annual_charge_from_system += sys_gen * scale; // all system generation goes to charging
+                                annual_charge_from_grid += (-batt_power[lt_idx] - sys_gen) * scale; // the rest from the grid
+                            }
+                            else { // charge power is greater than system generation and negative system generation
+                                annual_charge_from_grid += -batt_power[lt_idx] * scale;     // charge power comes from grid
+                            }
+                        }
+                        annual_energy_loss += batt_losses[lt_idx] * scale;    // [kWh]
                     }
+                    batt_annual_charge_from_system[y] = (ssc_number_t)annual_charge_from_system;
+                    batt_annual_charge_from_grid[y] = (ssc_number_t)annual_charge_from_grid;
                     batt_annual_discharge_energy[y] = (ssc_number_t)annual_discharge;
-                    annual_discharge = 0.0;    // Reset for next year
+                    batt_annual_charge_energy[y] = (ssc_number_t)annual_charge;
+                    batt_annual_energy_loss[y] = (ssc_number_t)annual_energy_loss;
+                    // Reset for next year
+                    annual_charge_from_system = 0.0;
+                    annual_charge_from_grid = 0.0;
+                    annual_discharge = 0.0;
+                    annual_charge = 0.0;
+                    annual_energy_loss = 0.0;
                 }
+
+                // Calculate average battery conversion and roundtrip efficiency over the lifetime of the plant
+                double total_charge_from_system = 0.0;
+                double total_charge_from_grid = 0.0;
+                double total_discharge = 0.0;
+                double total_charge = 0.0;
+                double total_energy_loss = 0.0;
+                for (size_t y = 0; y < nyears; y++) {
+                    total_charge_from_system += batt_annual_charge_from_system[y];
+                    total_charge_from_grid += batt_annual_charge_from_grid[y];
+                    total_discharge += batt_annual_discharge_energy[y];
+                    total_charge += batt_annual_charge_energy[y];
+                    total_energy_loss += batt_annual_energy_loss[y];
+                }
+
+                double average_battery_conversion_efficiency = 100.0 * total_discharge / total_charge;
+                if (average_battery_conversion_efficiency > 100)
+                    average_battery_conversion_efficiency = 100;
+                else if (average_battery_conversion_efficiency < 0)
+                    average_battery_conversion_efficiency = 0;
+                assign("average_battery_conversion_efficiency", (ssc_number_t)average_battery_conversion_efficiency);
+
+                double average_battery_roundtrip_efficiency = 100.0 * total_discharge / (total_charge + total_energy_loss);
+                if (average_battery_roundtrip_efficiency > 100)
+                    average_battery_roundtrip_efficiency = 100;
+                else if (average_battery_roundtrip_efficiency < 0)
+                    average_battery_roundtrip_efficiency = 0;
+                assign("average_battery_roundtrip_efficiency", (ssc_number_t)average_battery_roundtrip_efficiency);
+
+                double batt_system_charge_percent = 100.0 * total_charge_from_system / total_charge;
+                if (batt_system_charge_percent > 100)
+                    batt_system_charge_percent = 100;
+                else if (batt_system_charge_percent < 0)
+                    batt_system_charge_percent = 0;
+                assign("batt_system_charge_percent", (ssc_number_t)batt_system_charge_percent);
+
+                double batt_grid_charge_percent = 100.0 * total_charge_from_grid / total_charge;
+                if (batt_grid_charge_percent > 100)
+                    batt_grid_charge_percent = 100;
+                else if (batt_grid_charge_percent < 0)
+                    batt_grid_charge_percent = 0;
+                assign("batt_grid_charge_percent", (ssc_number_t)batt_grid_charge_percent);
             }
         }
         catch(C_csp_exception &csp_exception)
@@ -3354,10 +3455,6 @@ public:
         {
             log(out_msg, out_type);
         }
-
-
-
-        
 
         // Do unit post-processing here
         double *p_q_pc_startup = allocate("q_pc_startup", n_steps_fixed);
@@ -3425,7 +3522,6 @@ public:
         size_t count;
         ssc_number_t *p_W_dot_net = as_array("P_out_net", &count);
         ssc_number_t *p_time_final_hr = as_array("time_hr", &count);
-
         // 'adjustment_factors' class stores factors in hourly array, so need to index as such
         adjustment_factors haf(this->get_var_table(), "adjust");
         if( !haf.setup(n_steps_full) )
@@ -3435,8 +3531,8 @@ public:
         ssc_number_t* p_gensales_after_avail = allocate("gensales_after_avail", count);
         for( size_t i = 0; i < count; i++ ) {
             size_t hour = (size_t)ceil(p_time_final_hr[i]);
-            p_gen[i] = (ssc_number_t)(p_W_dot_net[i] * 1.E3 * haf(hour));           //[kWe]
-            p_gensales_after_avail[i] = max(0.0, p_gen[i]);                         //[kWe]
+            p_gen[i] = (ssc_number_t)(p_W_dot_net[i] * 1.E3 * haf(hour));           // [MWe] -> [kWe]
+            p_gensales_after_avail[i] = max(0.0, p_gen[i]);                         // [kWe]
         }
 
         if (!as_boolean("vacuum_arrays")) {

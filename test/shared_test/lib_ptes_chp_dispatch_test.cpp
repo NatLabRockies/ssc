@@ -87,6 +87,7 @@ TEST(lib_ptes_chp_dispatch_test, test)
     run_time run;
     run.opt_horizon = data->n_periods;
     run.roll_horizon = 0;
+    ptes_chp.solver->SuppressOutput();      // Comment out to see solver output for each solve
     run.time = ptes_chp.optimize(input_dir + res_dir + results_file);
     times.push_back(run);
 

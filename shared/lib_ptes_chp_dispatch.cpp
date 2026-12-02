@@ -363,8 +363,9 @@ double ptes_chp_dispatch::optimize(std::string resultsfilepath) {
         return 0.0;
     }
 
-    printVariableValuesToConsole(wall_time);
-    printResultsFile(resultsfilepath);
+    // For debugging purposes
+    //printVariableValuesToConsole(wall_time);  
+    //printResultsFile(resultsfilepath);
 
     // Must clear solver and variables before next solve
     solver->Clear();

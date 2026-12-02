@@ -548,13 +548,13 @@ public:
                 escal_or_annual(input, pOMCapacity, analysisPeriod, "om_capacity", inflation_rate, system_capacity, false, input.as_double("om_capacity_escal") * 0.01);    // $ after multiplying by system capacity
 
                 // Add battery O&M costs
+                double batt_cap = ((var_table*)compute_module_outputs)->as_double("batt_computed_bank_capacity");
                 ssc_number_t* pOMFixedBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_fixed_batt", analysisPeriod + 1);
                 ssc_number_t* pOMProductionBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_production_batt", analysisPeriod + 1);
                 ssc_number_t* pOMCapacityBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_capacity_batt", analysisPeriod + 1);
                 escal_or_annual(input, pOMFixedBatt, analysisPeriod, "om_batt_fixed_cost", inflation_rate, 1.0, false, input.as_double("om_fixed_escal") * 0.01);
                 escal_or_annual(input, pOMProductionBatt, analysisPeriod, "om_batt_variable_cost", inflation_rate, 0.001, false, input.as_double("om_production_escal") * 0.01);
-                escal_or_annual(input, pOMCapacityBatt, analysisPeriod, "om_batt_capacity_cost", inflation_rate, battery_capacity, false, input.as_double("om_capacity_escal") * 0.01);    // $ after multiplying by system capacity
-
+                escal_or_annual(input, pOMCapacityBatt, analysisPeriod, "om_batt_capacity_cost", inflation_rate, batt_cap, false, input.as_double("om_capacity_escal") * 0.01);    // $ after multiplying by system capacity
 
                 // Production - multiply by yearly gen (initially assume single year) - use degradation
                 ssc_number_t* curGen = ssc_data_get_array(compute_module_outputs, "gen", &len);
@@ -713,12 +713,14 @@ public:
                 }
                 // get latest output
                 // add production O and M calculations - done below before financial calculations - note that these values do not have ssc_module_var_info values - need to be INOUT to subsequent compute modules
+                double batt_cap = ((var_table*)compute_module_outputs)->as_double("batt_computed_bank_capacity");
                 ssc_number_t nameplate = 0;
                 ssc_number_t* pOMProduction = ((var_table*)compute_module_outputs)->allocate("cf_om_production", analysisPeriod + 1);
                 ssc_number_t* pOMCapacity = ((var_table*)compute_module_outputs)->allocate("cf_om_capacity", analysisPeriod + 1);
                 ssc_number_t* pOMFixed = ((var_table*)compute_module_outputs)->allocate("cf_om_fixed", analysisPeriod + 1);
                 escal_or_annual(input, pOMFixed, analysisPeriod, "om_batt_fixed_cost", inflation_rate, 1.0, false, input.as_double("om_fixed_escal") * 0.01);
                 escal_or_annual(input, pOMProduction, analysisPeriod, "om_batt_variable_cost", inflation_rate, 0.001, false, input.as_double("om_production_escal") * 0.01);
+                escal_or_annual(input, pOMCapacity, analysisPeriod, "om_batt_capacity_cost", inflation_rate, batt_cap, false, input.as_double("om_capacity_escal") * 0.01);
                 std::vector<double> battery_discharged(analysisPeriod, 0);
                 nameplate = compute_module_inputs->table.lookup("om_batt_nameplate")->num;
                 ssc_number_t* battery_discharged_array = ssc_data_get_array(compute_module_outputs, "batt_annual_discharge_energy", &len);

@@ -1066,7 +1066,7 @@ bool csp_dispatch_ortools::update_horizon_parameters(C_csp_tou& mc_tou)
         mc_tou.call(pointers.siminfo->ms_ts.m_time + t * sec_per_step, tou_outputs);
         ts_params.sell_price.at(t) = tou_outputs.m_elec_price * 1000.0; // $/kWhe -> $/Mhe
 
-        // Set the maximum net power cycle output
+        // Set the maximum net power cycle output  // TODO: System load limit should be set using a more intuitive parameter, not the turbine fraction limit.
         double w_lim_temp = tou_outputs.m_wlim_dispatch * W_dot_max; // MWe
         if (w_lim_temp < ts_params.w_lim.at(t)) ts_params.w_lim.at(t) = w_lim_temp;       // update if lower than default value
 
@@ -1681,9 +1681,11 @@ bool csp_dispatch_ortools::optimize()
     set_solver_outputs(time_elapsed_sec);
 
     // For DEBUGGING Model
-    //solver->Write("csp_ortools_dispatch_problem");  // mps format -> works with Xpress
-    //printResultsFile("csp_ortools_solution.csv", false);
-    //throw C_csp_exception("Setup and ran first dispatch optimization problem for Debugging");
+    //if (result_status == MPSolver::INFEASIBLE) {
+    //    solver->Write("csp_ortools_dispatch_problem");  // mps format -> works with Xpress
+    //    printResultsFile("csp_ortools_solution.csv", false);
+    //    throw C_csp_exception("Dispatch optimization problem for Debugging");
+    //}
 
     set_outputs_from_solution(P);
     //print_dispatch_update();

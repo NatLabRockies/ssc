@@ -261,3 +261,75 @@ TEST_F(CmodHybridTest, CustomGenerationPVWattsWindFuelCellBatteryHybrid_SingleOw
 }
 
 
+TEST_F(CmodHybridTest, PVWattsv8TcsmoltenSaltBatterySingleOwner) {
+
+    char file_path[256];
+    int nfc1 = sprintf(file_path, "%s/test/input_json/hybrids/PVWatts CSPTowerMoltenSalt Hybrid_Single Owner.json", SSCDIR);
+    std::ifstream file(file_path);
+    std::ostringstream tmp;
+    tmp << file.rdbuf();
+    file.close();
+    ssc_data_t dat = json_to_ssc_data(tmp.str().c_str());
+    tmp.str("");
+
+    auto table = ssc_data_get_table(dat, "input");
+    auto pv_table = ssc_data_get_table(table, "pvwattsv8");
+    char solar_resource_path[256];
+    sprintf(solar_resource_path, "%s/test/input_cases/general_data/daggett_ca_34.865371_-116.783023_psmv3_60_tmy.csv", std::getenv("SSCDIR"));
+    ssc_data_set_string(pv_table, "solar_resource_file", solar_resource_path);
+
+    auto csp_table = ssc_data_get_table(table, "tcsmolten_salt");
+    char csp_resource_path[256];
+    sprintf(csp_resource_path, "%s/test/input_cases/general_data/daggett_ca_34.865371_-116.783023_psmv3_60_tmy.csv", std::getenv("SSCDIR"));
+    ssc_data_set_string(csp_table, "solar_resource_file", csp_resource_path);
+
+    int errors = run_module(dat, "hybrid");
+
+    EXPECT_FALSE(errors);
+    if (!errors)
+    {
+        int len;
+
+        ssc_number_t pvannualenergy, cspannualenergy, npv, total_energy;
+        ssc_number_t* battchargeenergy;
+        ssc_number_t* battdischargeenergy;
+        auto outputs = ssc_data_get_table(dat, "output");
+        auto inputs = ssc_data_get_table(dat, "input");
+
+        auto pv_outputs = ssc_data_get_table(outputs, "pvwattsv8");
+        auto pv_inputs = ssc_data_get_table(inputs, "pvwattsv8");
+        ssc_data_get_number(pv_outputs, "annual_energy", &pvannualenergy);
+        EXPECT_NEAR(pvannualenergy, 283127761, 283127761 * 0.01);
+
+        // CSP handles battery internally
+        auto csp_outputs = ssc_data_get_table(outputs, "tcsmolten_salt");
+        auto csp_inputs = ssc_data_get_table(inputs, "tcsmolten_salt");
+        ssc_data_get_number(csp_outputs, "annual_energy", &cspannualenergy);
+        EXPECT_NEAR(cspannualenergy, 569293792, 569293792 * 0.01);
+
+        battchargeenergy = ssc_data_get_array(csp_outputs, "batt_annual_charge_energy", &len);
+        battdischargeenergy = ssc_data_get_array(csp_outputs, "batt_annual_discharge_energy", &len);
+        EXPECT_NEAR(battchargeenergy[1], 65402546, 65402546 * 0.001);
+        EXPECT_NEAR(battdischargeenergy[1], 64194678, 64194678 * 0.001);
+
+        auto hybrid_outputs = ssc_data_get_table(outputs, "Hybrid");
+        ssc_data_get_number(hybrid_outputs, "annual_energy", &total_energy);
+        EXPECT_NEAR(total_energy, 851213685, 851213685 * 0.01);
+
+        auto ebitda = ssc_data_get_array(hybrid_outputs, "cf_ebitda", &len);
+        auto revenue = ssc_data_get_array(hybrid_outputs, "cf_total_revenue", &len);
+        auto om_expenses = ssc_data_get_array(hybrid_outputs, "cf_operating_expenses", &len);
+        ssc_data_get_number(hybrid_outputs, "project_return_aftertax_npv", &npv);
+
+        EXPECT_NEAR(om_expenses[1], 14278369, 14278369 * 0.001);
+        EXPECT_NEAR(revenue[1], 99213056, 99213056 * 0.001);
+        EXPECT_NEAR(ebitda[1], 84934687, 84934687 * 0.001);
+        EXPECT_NEAR(npv, 106852162, 106852162 * 0.001);
+
+        EXPECT_NEAR(total_energy, pvannualenergy + cspannualenergy - battchargeenergy[1] + battdischargeenergy[1], total_energy * 0.001);
+    }
+    ssc_data_free(dat);
+    dat = nullptr;
+}
+
+

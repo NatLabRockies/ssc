@@ -28,15 +28,17 @@ SSC does not require an installed Python interpreter to run the executable.
   [lib_pv_io_manager.h](../../shared/lib_pv_io_manager.h), bounds checking, and
   updates to module voltage and self-shading fill factor when switching years.
 - **SSC inputs:** Registered `use_voltage_current_degradation`,
-  `voltage_degradation`, `current_degradation`, `cec_degradation_executable`, and
-  `cec_gamma_pmp` in [cmod_pvsamv1.cpp](../../ssc/cmod_pvsamv1.cpp), retaining
-  the existing annual-loop model-switching hook.
+  `voltage_degradation`, `current_degradation`, and `cec_gamma_pmp` in
+  [cmod_pvsamv1.cpp](../../ssc/cmod_pvsamv1.cpp), retaining the existing
+  annual-loop model-switching hook. The fixed worker path is resolved internally
+  from the loaded SSC library location, not exposed as a user input.
 
 ## Behavior and Configuration
 
 This option requires CEC database mode, lifetime output, and a positive analysis
-period. Set `cec_degradation_executable` to the executable's absolute path.
-`cec_gamma_pmp` is required because the baseline CEC model object does not store it.
+period. Install the platform/architecture-matched worker beside the SSC shared
+library; `cec_gamma_pmp` is required because the baseline CEC model object does
+not store it.
 
 Year 1 preserves the supplied baseline. Later years compound annual percentage
 losses. Supply either one repeating rate or one entry per analysis year, with
@@ -57,7 +59,8 @@ losses must be disabled to avoid double counting.
 - The updated C++ shared-library target compiled successfully. Full SSC linking
   was blocked by unresolved CSP/battery symbols outside this change, so the
   complete SSC simulation workflow remains unverified.
-- SAM distribution/installer integration is not included. Other operating
-  systems require separate builds; solver redistribution licenses need review.
+- SAM distribution/installer integration is not included. Windows, Linux, and
+  each supported macOS architecture require matching builds; solver
+  redistribution licenses need review.
 
 See [README.md](README.md) for build instructions and the JSON contract.

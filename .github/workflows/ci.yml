@@ -108,7 +108,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [macos-14-large]
+        os: [macos-15-large]
 
     steps:
     - name: Setup cmake

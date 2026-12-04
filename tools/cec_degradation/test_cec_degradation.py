@@ -5,10 +5,19 @@ import sys
 import tempfile
 import unittest
 
+from build import worker_filename
 from cec_degradation import CIRCUIT_KEYS, run_request
 
 
 class DegradationTests(unittest.TestCase):
+    def test_platform_worker_filenames(self):
+        self.assertEqual(worker_filename("win32", "AMD64"), "cec_degradation.exe")
+        self.assertEqual(worker_filename("darwin", "arm64"), "cec_degradation_arm64.bin")
+        self.assertEqual(worker_filename("darwin", "x86_64"), "cec_degradation_x86_64.bin")
+        self.assertEqual(worker_filename("linux", "x86_64"), "cec_degradation.bin")
+        with self.assertRaisesRegex(ValueError, "Unsupported macOS architecture"):
+            worker_filename("darwin", "riscv64")
+
     def request(self, years=3):
         return {
             "analysis_period": years, "V_deg": [1], "I_deg": [2],

@@ -10,6 +10,7 @@ include_directories(. ../splinter/include $ENV{ORTOOLSDIR}/include/eigen3 $ENV{O
 
 set(SSC_SRC
 		cmod_6parsolve.cpp
+		cmod_cecdegradation.cpp
 		cmod_analysisperiodchange_eqns.cpp
 		cmod_analysisperiodchange_eqns.h
 		cmod_battery.cpp

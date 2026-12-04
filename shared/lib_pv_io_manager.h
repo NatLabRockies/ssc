@@ -579,8 +579,8 @@ public:
 
 	spe_module_t simpleEfficiencyModel;
 	cec6par_module_t cecModel;
-    std::vector<cec6par_module_t> cecModels;
-    int numberOfYears;
+	std::vector<cec6par_module_t> cecModels;
+	int numberOfYears;
 	noct_celltemp_t nominalOperatingCellTemp;
 	mcsp_celltemp_t mountingSpecificCellTemp;
 	mock_celltemp_t mockCellTemp;

@@ -17,10 +17,14 @@ tools/cec_degradation/.venv/Scripts/python.exe tools/cec_degradation/build.py --
 The IPOPT directory must contain `ipopt.exe` (or `ipopt` on Unix) and its
 runtime libraries. Its files are bundled into the executable. Verify the
 solver distribution's redistribution licenses before distributing it.
-Build separately on each target OS. Output is
-`tools/cec_degradation/dist/cec_degradation.exe` on Windows.
+Build separately for each target OS and architecture. Output names are
+`cec_degradation.exe` on Windows, `cec_degradation_arm64.bin` or
+`cec_degradation_x86_64.bin` on macOS, and `cec_degradation.bin` on Linux.
 
-Set SSC input `cec_degradation_executable` to its absolute path. SSC only
+Install the matching executable beside the SSC shared library (`sscd.dll` on
+Windows, `libssc.so` on Linux, or `libssc.dylib` on macOS). SSC selects the
+platform-specific fixed worker name and resolves its path internally; it is not
+a user-selectable vartable input. SSC only
 launches it when `use_voltage_current_degradation=1`, which requires the CEC
 database module model and lifetime output. `cec_gamma_pmp` (%/C) is also
 required: it is not stored in `cec6par_module_t` but is necessary for fitting.

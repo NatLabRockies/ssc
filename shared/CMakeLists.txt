@@ -45,6 +45,8 @@ set(SHARED_SRC
         lib_battery_voltage.h
         lib_cec6par.cpp
         lib_cec6par.h
+        lib_cec_degradation.cpp
+        lib_cec_degradation.h
         lib_financial.cpp
         lib_financial.h
         lib_fuel_cell.cpp

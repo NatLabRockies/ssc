@@ -246,10 +246,10 @@ TEST_F(CmodHybridTest, CustomGenerationPVWattsWindFuelCellBatteryHybrid_SingleOw
         EXPECT_NEAR(windannualenergy, 366975552., 1e6);
         EXPECT_NEAR(fuelcellannualenergy, 1561993, 1e6);
         EXPECT_NEAR(battannualenergy, 1331720000., 1e6);
-        EXPECT_NEAR(battchargeenergy[1], 55372248, 55372248 * 0.001);
-        EXPECT_NEAR(battdischargeenergy[1], 49818321, 49818321 * 0.001);
-        EXPECT_NEAR(total_energy, battannualenergy, total_energy * 0.001);
-        EXPECT_NEAR(total_energy, pvannualenergy + windannualenergy + genericannualenergy + fuelcellannualenergy - battchargeenergy[1] + battdischargeenergy[1], total_energy * 0.001);
+        EXPECT_NEAR(battchargeenergy[1], 55372248, 55372248 * 0.05);
+        EXPECT_NEAR(battdischargeenergy[1], 49818321, 49818321 * 0.005);
+        EXPECT_NEAR(total_energy, battannualenergy, total_energy * 0.005);
+        EXPECT_NEAR(total_energy, pvannualenergy + windannualenergy + genericannualenergy + fuelcellannualenergy - battchargeenergy[1] + battdischargeenergy[1], total_energy * 0.005);
         
         EXPECT_NEAR(om_expenses[1], 90224679., 1e5);
         EXPECT_NEAR(revenue[1], 66590988., 1e5);

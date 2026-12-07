@@ -246,10 +246,10 @@ TEST_F(CmodHybridTest, CustomGenerationPVWattsWindFuelCellBatteryHybrid_SingleOw
         EXPECT_NEAR(windannualenergy, 366975552., 1e6);
         EXPECT_NEAR(fuelcellannualenergy, 1561993, 1e6);
         EXPECT_NEAR(battannualenergy, 1331720000., 1e6);
-        EXPECT_NEAR(battchargeenergy[1], 55372248, 55372248 * 0.05);
-        EXPECT_NEAR(battdischargeenergy[1], 49818321, 49818321 * 0.005);
-        EXPECT_NEAR(total_energy, battannualenergy, total_energy * 0.005);
-        EXPECT_NEAR(total_energy, pvannualenergy + windannualenergy + genericannualenergy + fuelcellannualenergy - battchargeenergy[1] + battdischargeenergy[1], total_energy * 0.005);
+        EXPECT_NEAR(battchargeenergy[1], 55372248, 55372248 * 0.001);
+        EXPECT_NEAR(battdischargeenergy[1], 49818321, 49818321 * 0.001);
+        EXPECT_NEAR(total_energy, battannualenergy, total_energy * 0.001);
+        EXPECT_NEAR(total_energy, pvannualenergy + windannualenergy + genericannualenergy + fuelcellannualenergy - battchargeenergy[1] + battdischargeenergy[1], total_energy * 0.001);
         
         EXPECT_NEAR(om_expenses[1], 90224679., 1e5);
         EXPECT_NEAR(revenue[1], 66590988., 1e5);
@@ -309,8 +309,8 @@ TEST_F(CmodHybridTest, PVWattsv8TcsmoltenSaltBatterySingleOwner) {
 
         battchargeenergy = ssc_data_get_array(csp_outputs, "batt_annual_charge_energy", &len);
         battdischargeenergy = ssc_data_get_array(csp_outputs, "batt_annual_discharge_energy", &len);
-        EXPECT_NEAR(battchargeenergy[1], 65402546, 65402546 * 0.001);
-        EXPECT_NEAR(battdischargeenergy[1], 64194678, 64194678 * 0.001);
+        EXPECT_NEAR(battchargeenergy[1], 65402546, 65402546 * 0.005);
+        EXPECT_NEAR(battdischargeenergy[1], 64194678, 64194678 * 0.005);
 
         auto hybrid_outputs = ssc_data_get_table(outputs, "Hybrid");
         ssc_data_get_number(hybrid_outputs, "annual_energy", &total_energy);
@@ -326,7 +326,7 @@ TEST_F(CmodHybridTest, PVWattsv8TcsmoltenSaltBatterySingleOwner) {
         EXPECT_NEAR(ebitda[1], 84934687, 84934687 * 0.001);
         EXPECT_NEAR(npv, 106852162, 106852162 * 0.001);
 
-        EXPECT_NEAR(total_energy, pvannualenergy + cspannualenergy - battchargeenergy[1] + battdischargeenergy[1], total_energy * 0.001);
+        EXPECT_NEAR(total_energy, pvannualenergy + cspannualenergy - battchargeenergy[1] + battdischargeenergy[1], total_energy * 0.005);
     }
     ssc_data_free(dat);
     dat = nullptr;

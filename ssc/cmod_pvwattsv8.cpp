@@ -1297,10 +1297,12 @@ public:
 
                     // apply common DC losses here (independent of module model)
                     dc *= f_nonlinear * f_snow * f_losses;
-                    p_dcshadederate[idx] = (ssc_number_t)f_nonlinear;
-                    //p_dcsnowderate[idx] = (ssc_number_t)f_snow; // output is percentage - calculated value is derate
-                    p_dcsnowderate[idx] =  (1.0 - f_snow) * 100.0;
-                    p_snowcover[idx] = snow_cover;
+                    if (y == 0) { // year 1 values, snow cover carries over between years
+                        p_dcshadederate[idx] = (ssc_number_t)f_nonlinear;
+                        //p_dcsnowderate[idx] = (ssc_number_t)f_snow; // output is percentage - calculated value is derate
+                        p_dcsnowderate[idx] = (1.0 - f_snow) * 100.0;
+                        p_snowcover[idx] = snow_cover;
+                    }
 
                     // apply DC degradation
                     dc *= degradationFactor[y];
@@ -1338,7 +1340,7 @@ public:
                     if (!inverter.acpower(dc, 0.0, &ac, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)) throw exec_error("pvwattsv8", util::format("Inverter power calculation failed at index %d.", (int)idx_life));
 
                     // track inverter efficiency
-                    p_inv_eff[idx] = (dc > 0) ? ac/dc * 100 : 0.0;
+                    if (y == 0) p_inv_eff[idx] = (dc > 0) ? ac/dc * 100 : 0.0;
 
                     // record AC results
                     if (y == 0 && wdprov->annualSimulation()) ld("ac_nominal") += dc * ts_hour; //ts_hour required to correctly convert to Wh for subhourly data
@@ -1374,12 +1376,18 @@ public:
                 p_poa[idx] = (ssc_number_t)poa; // W/m2
                 p_tpoa[idx] = (ssc_number_t)tpoa;  // W/m2
                 p_tmod[idx] = (ssc_number_t)tmod;
-                p_dc[idx] = (ssc_number_t)dc; // power, Watts
-                p_ac_pre_adjust[idx] = (ssc_number_t)ac; //power, Watts
-                p_ac[idx] = (ssc_number_t)(ac * haf(wdprov->annualSimulation() ? hour_of_year : idx)); // power, Watts
+
+                double ac_adjusted = ac * haf(wdprov->annualSimulation() ? hour_of_year : idx);
+
+                // single year outputs are year 1 values in lifetime mode, like annual_energy and the loss outputs
+                if (y == 0) {
+                    p_dc[idx] = (ssc_number_t)dc; // power, Watts
+                    p_ac_pre_adjust[idx] = (ssc_number_t)ac; //power, Watts
+                    p_ac[idx] = (ssc_number_t)ac_adjusted; // power, Watts
+                }
 
                 // accumulate hourly energy (kWh) (was initialized to zero when allocated)
-                p_gen[idx_life] = (ssc_number_t)(p_ac[idx] * util::watt_to_kilowatt);
+                p_gen[idx_life] = (ssc_number_t)(ac_adjusted * util::watt_to_kilowatt);
 
 
                 if (y == 0 && wdprov->annualSimulation()) { //report first year annual energy

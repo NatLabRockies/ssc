@@ -853,6 +853,8 @@ static var_info _cm_vtab_pvsamv1[] = {
         { SSC_OUTPUT,		 SSC_NUMBER,     "annual_energy",						 "Annual AC energy in Year 1",                                       "kWh",       "",                      "Annual (Year 1)", "", "", "" },
 
         { SSC_OUTPUT,        SSC_NUMBER,     "annual_dc_invmppt_loss",               "Inverter clipping loss DC MPPT voltage limits",          "kWh/yr",    "",                      "Annual (Year 1)",       "",                    "",                              "" },
+        { SSC_OUTPUT,        SSC_ARRAY,      "annual_mppt_low_voltage_clip_count",   "Number of MPPT input timesteps clipped below inverter minimum MPPT voltage", "",  "",  "Lifetime",  "",  "",  "" },
+        { SSC_OUTPUT,        SSC_ARRAY,      "annual_mppt_high_voltage_clip_count",  "Number of MPPT input timesteps clipped above inverter maximum MPPT voltage", "",  "",  "Lifetime",  "",  "",  "" },
         { SSC_OUTPUT,        SSC_NUMBER,     "annual_inv_cliploss",                  "Inverter clipping loss AC power limit",                  "kWh/yr",    "",                      "Annual (Year 1)",       "",                    "",                              "" },
         { SSC_OUTPUT,        SSC_NUMBER,     "annual_inv_psoloss",                   "Inverter power consumption loss",                        "kWh/yr",    "",                      "Annual (Year 1)",       "",                    "",                              "" },
         { SSC_OUTPUT,        SSC_NUMBER,     "annual_inv_pntloss",                   "Inverter night time loss",                               "kWh/yr",    "",                      "Annual (Year 1)",       "",                    "",                              "" },
@@ -1380,6 +1382,7 @@ void cm_pvsamv1::exec()
 
     // variables used to calculate loss diagram
     double annual_energy = 0, annual_ac_gross = 0, annual_ac_pre_avail = 0, dc_gross[4] = { 0, 0, 0, 0 }, annualMpptVoltageClipping = 0, annual_dc_adjust_loss = 0, annual_dc_lifetime_loss = 0, annual_ac_lifetime_loss = 0, annual_ac_battery_loss = 0, annual_xfmr_nll = 0, annual_xfmr_ll = 0, annual_xfmr_loss = 0, annual_ac_wiring_loss = 0, annual_transmission_loss = 0;
+    std::vector<ssc_number_t> mpptLowVoltageClipCount(nyears, 0), mpptHighVoltageClipCount(nyears, 0);
 
     /* *********************************************************************************************
     PV DC calculation
@@ -2382,11 +2385,13 @@ void cm_pvsamv1::exec()
                         {
                             avgVoltage = PVSystem->Inverter->mpptLowVoltage;
                             recalculatePower = true;
+                            mpptLowVoltageClipCount[iyear]++;
                         }
                         else if (avgVoltage > PVSystem->Inverter->mpptHiVoltage)
                         {
                             avgVoltage = PVSystem->Inverter->mpptHiVoltage;
                             recalculatePower = true;
+                            mpptHighVoltageClipCount[iyear]++;
                         }
 
                         //if MPPT clipping occurs, we need to recalculate the module power for each subarray
@@ -3326,6 +3331,14 @@ void cm_pvsamv1::exec()
         accumulate_annual_for_year("gen", "annual_ac_net", ts_hour, step_per_hour);
         double annual_inv_cliploss = accumulate_annual_for_year("inv_cliploss", "annual_inv_cliploss", ts_hour, step_per_hour);
         accumulate_annual_for_year("dc_invmppt_loss", "annual_dc_invmppt_loss", ts_hour, step_per_hour);
+        assign("annual_mppt_low_voltage_clip_count", var_data(mpptLowVoltageClipCount.data(), static_cast<int>(nyears)));
+        assign("annual_mppt_high_voltage_clip_count", var_data(mpptHighVoltageClipCount.data(), static_cast<int>(nyears)));
+        /*
+        if (system_use_lifetime_output) {
+            prepend_to_output(this, "annual_mppt_low_voltage_clip_count", nyears + 1, 0.0);
+            prepend_to_output(this, "annual_mppt_high_voltage_clip_count", nyears + 1, 0.0);
+        }
+        */
         double annual_inv_psoloss = accumulate_annual_for_year("inv_psoloss", "annual_inv_psoloss", ts_hour, step_per_hour);
         double annual_inv_pntloss = accumulate_annual_for_year("inv_pntloss", "annual_inv_pntloss", ts_hour, step_per_hour);
         double annual_inv_tdcloss = accumulate_annual_for_year("inv_tdcloss", "annual_inv_tdcloss", ts_hour, step_per_hour);

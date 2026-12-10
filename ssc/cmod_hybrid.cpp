@@ -244,6 +244,11 @@ public:
                 hybridSystemCapacity += system_capacity;
                 hybridTotalInstalledCost += compute_module_inputs->table.lookup("total_installed_cost")->num;
 
+                // Update this to dc capacity for O&M calculations
+                if ((compute_module == "pvsamv1") || (compute_module == "pvwattsv8")) {
+                    system_capacity = compute_module_inputs->table.lookup("system_capacity")->num;
+                }
+
                 // get minimum timestep from gen vector
                 ssc_number_t* curGen = ssc_data_get_array(compute_module_outputs, "gen", &len);
                 currentTimeStepsPerHour = len / 8760;

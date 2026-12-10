@@ -358,7 +358,7 @@ static var_info _cm_vtab_tcsmolten_salt[] = {
     { SSC_INPUT,     SSC_NUMBER, "q_rec_standby",                      "Receiver standby energy consumption",                                                                                                     "kWt",          "",                                  "System Control",                           "?=9e99",                                                           "",              "SIMULATION_PARAMETER"},
     { SSC_INPUT,     SSC_NUMBER, "q_rec_heattrace",                    "Receiver heat trace energy consumption during startup",                                                                                   "kWhe",         "",                                  "System Control",                           "?=0.0",                                                            "",              "SIMULATION_PARAMETER"},
 
-    // Pricing schedules and multipliers
+    // Pricing schedules and multipliers // TODO: most of these should be imported via vtab_tod_dispatch_periods in common_financials
         // Ideally this would work with sim_type = 2, but UI inputs availability depends on financial mode
     { SSC_INPUT,     SSC_NUMBER, "ppa_multiplier_model",               "PPA multiplier model 0: dispatch factors dispatch_factorX, 1: hourly multipliers dispatch_factors_ts",                                    "0/1",          "0=diurnal,1=timestep",              "Time of Delivery Factors",                 "?=0", /*need a default so this var works in required_if*/                               "INTEGER,MIN=0", "SIMULATION_PARAMETER" },
     { SSC_INPUT,     SSC_NUMBER, "ppa_soln_mode",                      "PPA solution mode (0=Specify IRR target, 1=Specify PPA price)",                                                                           "",             "",                                  "Financial Solution Mode",                  "sim_type=1&ppa_multiplier_model=0&csp_financial_model<5&is_dispatch=1&sim_type=1",      "",              "SIMULATION_PARAMETER" },
@@ -2252,7 +2252,11 @@ public:
 
         std::shared_ptr<battstor> batt_storage = nullptr;
         std::unique_ptr<C_csp_battery> battery = nullptr;
-        if (as_double("batt_computed_bank_capacity") > 0.0 && sim_type == 1) {
+        if (is_assigned("batt_computed_bank_capacity")
+            && is_assigned("batt_power_discharge_max_kwdc")
+            && as_double("batt_computed_bank_capacity") > 0.0
+            && as_double("batt_power_discharge_max_kwdc") > 0.0
+            && sim_type == 1) {
             size_t nrec_battery = (size_t)steps_per_hour * 8760;
             batt_storage = std::unique_ptr<battstor>(new battstor(*this->get_var_table(),
                 /*setup_model*/ true, nrec_battery, 1.0 / steps_per_hour,
@@ -2937,10 +2941,10 @@ public:
         assign("W_dot_bop_design", W_dot_bop_design);           //[MWe]
         assign("W_dot_fixed", W_dot_fixed_parasitic_design);    //[MWe]
         // Calculate system capacity instead of pass in
-        assign("system_capacity", system_capacity);     //[kWe]
-        assign("nameplate", system_capacity * 1.E-3);   //[MWe]
+        assign("system_capacity", system_capacity);             //[kWe]
+        assign("nameplate", system_capacity * 1.E-3);           //[MWe]
         assign("cp_system_nameplate", system_capacity * 1.E-3); //[MWe]
-        assign("cp_battery_nameplate", 0.0);             //[MWe]
+        assign("cp_battery_nameplate", 0.0);                    //[MWe]
 
             // ******* Costs ************
         double A_sf_refl = A_sf;

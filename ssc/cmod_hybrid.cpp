@@ -104,9 +104,10 @@ public:
     // a computed replacement schedule (capacity-percent or user schedule) or a flat escalated cost.
     // Returns the battery bank capacity used for the cost calculation.
     void calculate_battery_replacement_cost_schedule(var_table& input, ssc_data_t compute_module_outputs,
-        int analysisPeriod, ssc_number_t inflation_rate)
+        int analysisPeriod, ssc_number_t inflation_rate, ssc_number_t* pOMBattReplacementCost)
     {
-        double batt_cap = 0.0;
+        double batt_cap = ((var_table*)compute_module_outputs)->as_double("batt_computed_bank_capacity");
+        escal_or_annual(input, pOMBattReplacementCost, analysisPeriod, "om_batt_replacement_cost", inflation_rate, batt_cap, false, input.as_double("om_replacement_cost_escal") * 0.01);
         if (input.as_integer("batt_replacement_option") > 0) {
             ssc_number_t* batt_rep = 0;
             std::vector<ssc_number_t> replacement_percent;
@@ -122,22 +123,11 @@ public:
             else {// user-specified
                 replacement_percent = input.as_vector_ssc_number_t("batt_replacement_schedule_percent");
             }
-            batt_cap = ((var_table*)compute_module_outputs)->as_double("batt_computed_bank_capacity");
             // updated 10/17/15 per 10/14/15 meeting
-            ssc_number_t* pOMBattReplacementCost = ((var_table*)compute_module_outputs)->allocate("cf_battery_replacement_cost_schedule", analysisPeriod + 1);
-            escal_or_annual(input, pOMBattReplacementCost, analysisPeriod, "om_batt_replacement_cost", inflation_rate, batt_cap, false, input.as_double("om_replacement_cost_escal") * 0.01);
-
             for (int i = 0; i < analysisPeriod && i < (int)count; i++) {
                 // the cash flow sheets are 1 indexed, batt_rep and replacement_percent is zero indexed
                 pOMBattReplacementCost[i + 1] = batt_rep[i] * replacement_percent[i] * 0.01 * pOMBattReplacementCost[i + 1];
             }
-        }
-        else
-        {
-            batt_cap = ((var_table*)compute_module_outputs)->as_double("batt_computed_bank_capacity");
-            // updated 10/17/15 per 10/14/15 meeting
-            ssc_number_t* pOMBattReplacementCost = ((var_table*)compute_module_outputs)->allocate("cf_battery_replacement_cost_schedule", analysisPeriod + 1);
-            escal_or_annual(input, pOMBattReplacementCost, analysisPeriod, "om_batt_replacement_cost", inflation_rate, batt_cap, false, input.as_double("om_replacement_cost_escal") * 0.01);
         }
     }
 
@@ -501,13 +491,6 @@ public:
                 var_table& hybridinput = hybrid_inputs->table;
                 input.merge(hybridinput, false);
 
-                if (batteries.size() > 0) {
-                    std::string batteryVarTable("Battery");
-                    var_data* battery_inputs = input_table->table.lookup(batteryVarTable);
-                    var_table& batteryinput = battery_inputs->table;
-                    input.merge(batteryinput, false);
-                }
-
                 // Resetting the progress range for the CSP module execution because it takes the majority of the time in the hybrid simulation.
                 float base_percent = 0.0f;
                 float range_percent = 100.0f;
@@ -528,16 +511,14 @@ public:
                 // Gather calculated outputs for financial calculations
                 ssc_number_t system_capacity = ((var_table*)compute_module_outputs)->as_double("nameplate") * 1.e3; // MWe to kWe, net capacity
                 hybridSystemCapacity += system_capacity; // financial calculations -> net?
-                ssc_number_t battery_capacity = input.lookup("batt_power_discharge_max_kwdc")->num;
-                hybridSystemCapacity += battery_capacity;       // TODO: Do we need to add battery capacity to hybridSystemCapacity?
-
+                ssc_number_t battery_capacity_power = input.lookup("batt_power_discharge_max_kwdc")->num;
+                // TODO: Do we need to add battery capacity to hybridSystemCapacity?
+                hybridSystemCapacity += battery_capacity_power;
                 hybridTotalInstalledCost += ((var_table*)compute_module_outputs)->as_double("total_installed_cost");        // Accounts for battery costs
 
                 // TODO: how do we want to handle construction financing costs?
                 //ssc_number_t construction_financing_cost = ((var_table*)compute_module_outputs)->as_double("construction_financing_cost");
                 
-                // TODO: figure out what we need here for CSP with thermal storage, and how to handle O&M costs, etc.
-
                 // add production O and M calculations - done below before financial calculations, production, capacity, annual and land lease...
                 ssc_number_t* pOMFixed = ((var_table*)compute_module_outputs)->allocate("cf_om_fixed", analysisPeriod + 1);
                 ssc_number_t* pOMProduction = ((var_table*)compute_module_outputs)->allocate("cf_om_production", analysisPeriod + 1);
@@ -546,15 +527,6 @@ public:
                 escal_or_annual(input, pOMFixed, analysisPeriod, "om_fixed", inflation_rate, 1.0, false, input.as_double("om_fixed_escal") * 0.01); // $
                 escal_or_annual(input, pOMProduction, analysisPeriod, "om_production", inflation_rate, 0.001, false, input.as_double("om_production_escal") * 0.01);        // $/kWh after conversion
                 escal_or_annual(input, pOMCapacity, analysisPeriod, "om_capacity", inflation_rate, system_capacity, false, input.as_double("om_capacity_escal") * 0.01);    // $ after multiplying by system capacity
-
-                // Add battery O&M costs
-                double batt_cap = ((var_table*)compute_module_outputs)->as_double("batt_computed_bank_capacity");
-                ssc_number_t* pOMFixedBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_fixed_batt", analysisPeriod + 1);
-                ssc_number_t* pOMProductionBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_production_batt", analysisPeriod + 1);
-                ssc_number_t* pOMCapacityBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_capacity_batt", analysisPeriod + 1);
-                escal_or_annual(input, pOMFixedBatt, analysisPeriod, "om_batt_fixed_cost", inflation_rate, 1.0, false, input.as_double("om_fixed_escal") * 0.01);
-                escal_or_annual(input, pOMProductionBatt, analysisPeriod, "om_batt_variable_cost", inflation_rate, 0.001, false, input.as_double("om_production_escal") * 0.01);
-                escal_or_annual(input, pOMCapacityBatt, analysisPeriod, "om_batt_capacity_cost", inflation_rate, batt_cap, false, input.as_double("om_capacity_escal") * 0.01);    // $ after multiplying by system capacity
 
                 // Production - multiply by yearly gen (initially assume single year) - use degradation
                 ssc_number_t* curGen = ssc_data_get_array(compute_module_outputs, "gen", &len);
@@ -585,43 +557,64 @@ public:
                     pOMProduction[i] *= pEnergyNet[i];          // TODO: Is this double accounting for battery production?
                 }
 
-                // battery discharged energy - used for production O&M
-                std::vector<double> battery_discharged(analysisPeriod, 0);
-                ssc_number_t* battery_discharged_array = ssc_data_get_array(compute_module_outputs, "batt_annual_discharge_energy", &len);
-                if (len == 1) { // ssc #992
-                    double first_val = battery_discharged[0];
-                    battery_discharged.resize(analysisPeriod, first_val);
-                }
-                else if (len != analysisPeriod) {
-                    throw exec_error("hybrid", util::format("battery_discharged size (%d) incorrect", (int)len));
-                }
-                else {
-                    for (int i = 0; i < len; i++)
-                        battery_discharged[i] = battery_discharged_array[i];
-                }
+                // Handle battery specific outputs and costs if present
+                double batt_cap = ((var_table*)compute_module_outputs)->as_double("batt_computed_bank_capacity");
+                ssc_number_t* pOMFixedBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_fixed_batt", analysisPeriod + 1);
+                ssc_number_t* pOMProductionBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_production_batt", analysisPeriod + 1);
+                ssc_number_t* pOMCapacityBatt = ((var_table*)compute_module_outputs)->allocate("cf_om_capacity_batt", analysisPeriod + 1);
+                ssc_number_t* pOMBattReplacementCost = ((var_table*)compute_module_outputs)->allocate("cf_battery_replacement_cost_schedule", analysisPeriod + 1);
+                if (batt_cap > 0.0 || battery_capacity_power > 0.0) {
+                    // Add battery O&M costs
+                    escal_or_annual(input, pOMFixedBatt, analysisPeriod, "om_batt_fixed_cost", inflation_rate, 1.0, false, input.as_double("om_fixed_escal") * 0.01);
+                    escal_or_annual(input, pOMProductionBatt, analysisPeriod, "om_batt_variable_cost", inflation_rate, 0.001, false, input.as_double("om_production_escal") * 0.01);
+                    escal_or_annual(input, pOMCapacityBatt, analysisPeriod, "om_batt_capacity_cost", inflation_rate, batt_cap, false, input.as_double("om_capacity_escal") * 0.01);    // $ after multiplying by system capacity
 
-                // battery cost - replacement from lifetime analysis
-                calculate_battery_replacement_cost_schedule(input, compute_module_outputs, analysisPeriod, inflation_rate);
+                    // battery discharged energy - used for production O&M
+                    std::vector<double> battery_discharged(analysisPeriod, 0);
+                    if (battery_capacity_power > 0.0 && batt_cap > 0.0) {
+                        ssc_number_t* battery_discharged_array = ssc_data_get_array(compute_module_outputs, "batt_annual_discharge_energy", &len);
+                        if (len == 1) { // ssc #992
+                            double first_val = battery_discharged[0];
+                            battery_discharged.resize(analysisPeriod, first_val);
+                        }
+                        else if (len != analysisPeriod) {
+                            throw exec_error("hybrid", util::format("battery_discharged size (%d) incorrect", (int)len));
+                        }
+                        else {
+                            for (int i = 0; i < len; i++)
+                                battery_discharged[i] = battery_discharged_array[i];
+                        }
+                    }
 
-                // production O and M conversion to $
-                for (size_t i = 0; i < (size_t)analysisPeriod; i++) {
-                    pOMProductionBatt[i + 1] *= battery_discharged[i];
+                    // battery cost - replacement from lifetime analysis
+                    calculate_battery_replacement_cost_schedule(input, compute_module_outputs, analysisPeriod, inflation_rate, pOMBattReplacementCost);
+
+                    // production O and M conversion to $
+                    for (size_t i = 0; i < (size_t)analysisPeriod; i++) {
+                        pOMProductionBatt[i + 1] *= battery_discharged[i];
+                    }
+
+                    // resize annual outputs
+                    size_t arr_length = analysisPeriod + 1;
+                    ssc_number_t yr_0_value = 0.0;
+                    prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_from_system", arr_length, yr_0_value);
+                    prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_from_grid", arr_length, yr_0_value);
+                    prepend_to_output((var_table*)compute_module_outputs, "batt_bank_replacement", arr_length, yr_0_value);
+                    prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_energy", arr_length, yr_0_value);
+                    prepend_to_output((var_table*)compute_module_outputs, "batt_annual_discharge_energy", arr_length, yr_0_value);
+                    prepend_to_output((var_table*)compute_module_outputs, "batt_annual_energy_loss", arr_length, yr_0_value);
                 }
-
-                // resize annual outputs
-                size_t arr_length = analysisPeriod + 1;
-                ssc_number_t yr_0_value = 0.0;
-                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_from_system", arr_length, yr_0_value);
-                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_from_grid", arr_length, yr_0_value);
-                prepend_to_output((var_table*)compute_module_outputs, "batt_bank_replacement", arr_length, yr_0_value);
-                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_energy", arr_length, yr_0_value);
-                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_discharge_energy", arr_length, yr_0_value);
-                prepend_to_output((var_table*)compute_module_outputs, "batt_annual_energy_loss", arr_length, yr_0_value);
 
                 size_t count_gen;
                 ssc_number_t* gen = ((var_table*)compute_module_outputs)->as_array("gen", &count_gen);
                 size_t count_batt_power;
-                ssc_number_t* batt_power = ((var_table*)compute_module_outputs)->as_array("battery_power", &count_batt_power);
+                ssc_number_t* batt_power;
+                if (batt_cap > 0.0 || battery_capacity_power > 0.0)
+                    batt_power = ((var_table*)compute_module_outputs)->as_array("battery_power", &count_batt_power);
+                else {
+                    count_batt_power = genLength;
+                    batt_power = new ssc_number_t[count_batt_power];
+                }
                 size_t count_degrade;
                 ssc_number_t* cf_degradation = ((var_table*)compute_module_outputs)->as_array("cf_degradation", &count_degrade);
                 idx = 0;
@@ -634,6 +627,8 @@ public:
                                 pGen[idx] += gen[idx] + batt_power[idx]; // lifetime output with degradation and availability
                             else if (count_batt_power == genLength)
                                 pGen[idx] += gen[h + offset] * cf_degradation[y] + batt_power[idx]; // TODO: should battery power be degraded?
+                            else
+                                throw exec_error("hybrid", util::format("gen length (%d) or battery_power length (%d) incorrect", (int)count_gen, (int)count_batt_power));
                             idx++;
                         }
                     }
@@ -718,9 +713,12 @@ public:
                 ssc_number_t* pOMProduction = ((var_table*)compute_module_outputs)->allocate("cf_om_production", analysisPeriod + 1);
                 ssc_number_t* pOMCapacity = ((var_table*)compute_module_outputs)->allocate("cf_om_capacity", analysisPeriod + 1);
                 ssc_number_t* pOMFixed = ((var_table*)compute_module_outputs)->allocate("cf_om_fixed", analysisPeriod + 1);
+                ssc_number_t* pOMBattReplacementCost = ((var_table*)compute_module_outputs)->allocate("cf_battery_replacement_cost_schedule", analysisPeriod + 1);
+
                 escal_or_annual(input, pOMFixed, analysisPeriod, "om_batt_fixed_cost", inflation_rate, 1.0, false, input.as_double("om_fixed_escal") * 0.01);
                 escal_or_annual(input, pOMProduction, analysisPeriod, "om_batt_variable_cost", inflation_rate, 0.001, false, input.as_double("om_production_escal") * 0.01);
                 escal_or_annual(input, pOMCapacity, analysisPeriod, "om_batt_capacity_cost", inflation_rate, batt_cap, false, input.as_double("om_capacity_escal") * 0.01);
+
                 std::vector<double> battery_discharged(analysisPeriod, 0);
                 nameplate = compute_module_inputs->table.lookup("om_batt_nameplate")->num;
                 ssc_number_t* battery_discharged_array = ssc_data_get_array(compute_module_outputs, "batt_annual_discharge_energy", &len);
@@ -737,7 +735,7 @@ public:
                 }
 
                 // battery cost - replacement from lifetime analysis
-                calculate_battery_replacement_cost_schedule(input, compute_module_outputs, analysisPeriod, inflation_rate);
+                calculate_battery_replacement_cost_schedule(input, compute_module_outputs, analysisPeriod, inflation_rate, pOMBattReplacementCost);
 
                 // production O and M conversion to $
                 for (size_t i = 0; i < (size_t)analysisPeriod; i++)
@@ -751,9 +749,7 @@ public:
                 prepend_to_output((var_table*)compute_module_outputs, "batt_annual_discharge_energy", arr_length, yr_0_value);
                 prepend_to_output((var_table*)compute_module_outputs, "batt_annual_charge_from_system", arr_length, yr_0_value);
 
-
                 // add calculations to compute module outputs - done above for regular compute module outputs
-
                 ssc_data_set_table(outputs, compute_module.c_str(), compute_module_outputs);
                 ssc_module_free(module);
                 ssc_data_free(compute_module_outputs);

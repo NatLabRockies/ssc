@@ -103,6 +103,7 @@ void csp_dispatch_ortools::init(double cycle_q_dot_des, double cycle_eta_des, do
     params.w_cycle_standby = params.q_pb_standby * params.w_cycle_pump;
 
     // Heater parameters
+    params.is_parallel_heater = false;
     if (pointers.par_htr != NULL) {
         params.is_parallel_heater = true;
         params.q_eh_min = pointers.par_htr->get_min_power_delivery() * ( 1 + 1e-8 ); // ensures controller doesn't shut down heater at minimum load
@@ -112,11 +113,9 @@ void csp_dispatch_ortools::init(double cycle_q_dot_des, double cycle_eta_des, do
         params.eta_eh = pointers.par_htr->get_design_electric_to_heat_cop();
         // TODO: Add parameters for heater startup power??
     }
-    else {
-        params.is_parallel_heater = false;
-    }
 
     //Battery storage parameters
+    params.is_battery_included = false;
     if (pointers.battery != NULL) {
         params.is_battery_included = true;
         // TODO: We could make these percentages within the dispatch model
@@ -129,9 +128,6 @@ void csp_dispatch_ortools::init(double cycle_q_dot_des, double cycle_eta_des, do
         params.batt_discharge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0;
         // batt_charge_cost, batt_discharge_cost, and batt_lifecycle_cost are now set via s_params::set_user_params()
         // prior to init() being called. If not explicitly set by the user, these default to 0.0 (see s_params constructor).
-    }
-    else {
-        params.is_battery_included = false;
     }
 
     double w_pb_des = cycle_q_dot_des * params.eta_pb_des;

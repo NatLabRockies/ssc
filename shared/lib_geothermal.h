@@ -208,6 +208,9 @@ struct SGeothermal_Outputs
 
         m_is_getem_cycle_designed = false;
         m_getem_2nd_law_total_design = m_carnot_eff_des = std::numeric_limits<double>::quiet_NaN();
+
+        plantbrineeff_counter = 0;
+        pumpworkwatthrperlb_counter = 0;
 	}
 
 	//Following list of variables used as inputs in cmod_geothermal_costs.cpp for calculating direct geothermal plant cost:
@@ -252,6 +255,8 @@ struct SGeothermal_Outputs
     double ElapsedHours;
     double ElapsedMonths;
 
+    int plantbrineeff_counter;
+    int pumpworkwatthrperlb_counter;
 
 // single values used in calculations, some also used in UI
 	bool mb_BrineEffectivenessCalculated;

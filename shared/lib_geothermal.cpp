@@ -1726,7 +1726,9 @@ double CGeothermalAnalyzer::CalculatePumpWorkInKW(double dFlowLbPerHr, double dP
 double CGeothermalAnalyzer::GetPumpWorkWattHrPerLb(void)
 {	// Enter 1 for flow to Get power per lb of flow
 	//double dProductionPumpPower = geothermal::pumpWorkInWattHr(1, pumpHeadFt(), geothermal::EFFICIENCY_PUMP_GF, ms_ErrorString);
-	
+
+    mp_geo_out->pumpworkwatthrperlb_counter++;
+
     //double dProductionPumpPower = geothermal::pumpWorkInWattHr(1, GetProductionPumpWorkft(), mo_geo_in.md_GFPumpEfficiency, ms_ErrorString);
 	if (!ms_ErrorString.empty()) return 0;
 
@@ -2700,6 +2702,8 @@ double CGeothermalAnalyzer::GetNumberOfWells(void)
 
 double CGeothermalAnalyzer::GetPlantBrineEffectiveness(void)
 {
+    mp_geo_out->plantbrineeff_counter++;
+
     if(mo_geo_in.me_ct == FLASH){
 
         return FlashBrineEffectiveness();
@@ -3716,7 +3720,7 @@ int FillOutputsForUI(std::string &err_msg, const SGeothermal_Inputs &geo_inputs,
 double C_geo_prod_well::DT_prod_well()
 {
     if( m_is_prod_well_dt_calc ) {
-        throw std::runtime_error("Calculated production well temperature drop is not implemented.");
+        throw std::runtime_error("Calculated production well temperature drop, RameyWellbore() is not implemented.");
         //return RameyWellbore();
     }
     else

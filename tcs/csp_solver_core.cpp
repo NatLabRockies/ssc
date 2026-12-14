@@ -874,7 +874,7 @@ void C_csp_solver::Ssimulate(C_csp_solver::S_sim_setup & sim_setup)
         double q_dot_elec_to_PAR_HTR = std::numeric_limits<double>::quiet_NaN();
         double W_dot_system_target = std::numeric_limits<double>::quiet_NaN();      //[MWe]
         double W_dot_system_max = std::numeric_limits<double>::quiet_NaN();         //[MWe]
-        double battery_power_target = std::numeric_limits<double>::quiet_NaN();     //[MWe] (positive is discharge, negative is charge)
+        double battery_power_target_ac = std::numeric_limits<double>::quiet_NaN();  //[MWe] (positive is discharge, negative is charge)
 
         calc_timestep_plant_control_and_targets(
             W_dot_rec_par_est, pc_eta_est,
@@ -885,16 +885,31 @@ void C_csp_solver::Ssimulate(C_csp_solver::S_sim_setup & sim_setup)
             W_dot_system_target, W_dot_system_max,
             q_dot_elec_to_CR_heat,
             is_rec_su_allowed, is_pc_su_allowed, is_pc_sb_allowed,
-            q_dot_elec_to_PAR_HTR, is_PAR_HTR_allowed, battery_power_target);
+            q_dot_elec_to_PAR_HTR, is_PAR_HTR_allowed, battery_power_target_ac);
 
-        double battery_power_actual = 0.0;
+        double battery_power_actual_ac = 0.0;
         if (mp_battery != nullptr) {
             if (!has_battery_run) {
-                // Battery target set and respond here, then update PC targets
-                mp_battery->call(battery_power_target * 1.e3);    // MWe to kWe
+                // Battery target set and respond here, then update PC targets - Convert AC to DC for battery model
+                double battery_power_target_dc;
+                if (battery_power_target_ac < 0.0) { // Charge
+                    battery_power_target_dc = battery_power_target_ac * mp_battery->battstor_csp->batt_vars->batt_ac_dc_efficiency / 100.0;
+                }
+                else { // Discharge
+                    battery_power_target_dc = battery_power_target_ac / (mp_battery->battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0);
+                }
+                mp_battery->call(battery_power_target_dc * 1.e3);    // MWe to kWe
                 has_battery_run = true;
-                battery_power_actual = mp_battery->battstor_csp->battery_model->get_state().P * 1.e-3;   // kWe to MWe
-                W_dot_system_target += (battery_power_target - battery_power_actual);
+
+                // Get actual battery power output in DC, then convert to AC for system target
+                double battery_power_actual_dc = mp_battery->battstor_csp->battery_model->get_state().P * 1.e-3;   // kWe to MWe
+                if (battery_power_actual_dc < 0.0) { // Charge
+                    battery_power_actual_ac = battery_power_actual_dc / (mp_battery->battstor_csp->batt_vars->batt_ac_dc_efficiency / 100.0);
+                }
+                else { // Discharge
+                    battery_power_actual_ac = battery_power_actual_dc * mp_battery->battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0;
+                }
+                W_dot_system_target += (battery_power_target_ac - battery_power_actual_ac);
             }
             else mp_battery->write_outputs();
         }

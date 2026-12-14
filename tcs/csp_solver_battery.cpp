@@ -36,7 +36,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 static C_csp_reported_outputs::S_output_info S_output_info[] =
 {
     {C_csp_battery::Voltage, C_csp_reported_outputs::TS_1ST},		             // [V] Battery voltage
-    {C_csp_battery::Power, C_csp_reported_outputs::TS_1ST},                      // [kW] Battery power (positive for discharge, negative for charge)
+    {C_csp_battery::Power_DC, C_csp_reported_outputs::TS_1ST},                   // [kWdc] Battery power (positive for discharge, negative for charge)
+    {C_csp_battery::Power_AC, C_csp_reported_outputs::TS_1ST},                   // [kWac] Battery AC power (positive for discharge, negative for charge)
     {C_csp_battery::Capacity, C_csp_reported_outputs::TS_1ST},                   // [Ah] Battery capacity
     {C_csp_battery::MaxCapacity, C_csp_reported_outputs::TS_1ST},                // [Ah] Maximum battery capacity
     {C_csp_battery::Current, C_csp_reported_outputs::TS_1ST},                    // [A] Battery current
@@ -135,7 +136,15 @@ void C_csp_battery::write_outputs() {
 
     auto state = battstor_csp->battery_model->get_state();
     mc_reported_outputs.value(C_csp_battery::Voltage, state.V);                            // [V] Battery voltage
-    mc_reported_outputs.value(C_csp_battery::Power, state.P);                              // [kW] Battery power (positive for discharge, negative for charge)
+    mc_reported_outputs.value(C_csp_battery::Power_DC, state.P);                           // [kWdc] Battery power (positive for discharge, negative for charge)
+    double battery_power_ac = 0.0;
+    if (state.P < 0.0) {
+        battery_power_ac = state.P / (battstor_csp->batt_vars->batt_ac_dc_efficiency / 100.0);
+    }
+    else {
+        battery_power_ac = state.P * battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0; 
+    }
+    mc_reported_outputs.value(C_csp_battery::Power_AC, battery_power_ac);                  // [kWac] Battery AC power (positive for discharge, negative for charge)
     mc_reported_outputs.value(C_csp_battery::Capacity, state.Q);                           // [Ah] Battery capacity
     mc_reported_outputs.value(C_csp_battery::MaxCapacity, state.Q_max);                    // [Ah] Maximum battery capacity
     mc_reported_outputs.value(C_csp_battery::Current, state.I);                            // [A] Battery current

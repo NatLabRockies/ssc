@@ -615,7 +615,7 @@ public:
                 size_t count_batt_power;
                 ssc_number_t* batt_power;
                 if (batt_cap > 0.0 || battery_capacity_power > 0.0)
-                    batt_power = ((var_table*)compute_module_outputs)->as_array("battery_power", &count_batt_power);
+                    batt_power = ((var_table*)compute_module_outputs)->as_array("battery_power_ac", &count_batt_power);
                 else {
                     count_batt_power = genLength;
                     batt_power = new ssc_number_t[count_batt_power];

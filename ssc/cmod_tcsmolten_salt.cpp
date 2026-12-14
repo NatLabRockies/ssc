@@ -858,7 +858,8 @@ static var_info vtab_battery_csp_outputs[] = {
 
     // battery pack
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_voltage",             "Battery voltage",                                          "V",         "",                     "StatePack",       "",                           "",                               ""  },
-    { SSC_OUTPUT,     SSC_ARRAY,     "battery_power",               "Battery power",                                            "kW",        "",                     "StatePack",       "",                           "",                               ""  },
+    { SSC_OUTPUT,     SSC_ARRAY,     "battery_power_dc",            "Battery DC power",                                         "kW",      "",                     "StatePack",       "",                           "",                               ""  },
+    { SSC_OUTPUT,     SSC_ARRAY,     "battery_power_ac",            "Battery AC power",                                         "kW",      "",                     "StatePack",       "",                           "",                               ""  },
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_capacity",            "Battery capacity",                                         "Ah",        "",                     "StatePack",       "",                           "",                               ""  },
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_max_capacity",        "Battery max Capacity",                                     "Ah",        "",                     "StatePack",       "",                           "",                               ""  },
     { SSC_OUTPUT,     SSC_ARRAY,     "battery_current",             "Battery current",                                          "A",         "",                     "StatePack",       "",                           "",                               ""  },
@@ -2268,7 +2269,8 @@ public:
 
             // TODO: Go through the outputs and determine which ones we actually want to report.
             battery->mc_reported_outputs.assign(C_csp_battery::Voltage, allocate("battery_voltage", lifetime_allocation), lifetime_allocation);
-            battery->mc_reported_outputs.assign(C_csp_battery::Power, allocate("battery_power", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::Power_DC, allocate("battery_power_dc", lifetime_allocation), lifetime_allocation);
+            battery->mc_reported_outputs.assign(C_csp_battery::Power_AC, allocate("battery_power_ac", lifetime_allocation), lifetime_allocation);
             battery->mc_reported_outputs.assign(C_csp_battery::Capacity, allocate("battery_capacity", lifetime_allocation), lifetime_allocation);
             battery->mc_reported_outputs.assign(C_csp_battery::MaxCapacity, allocate("battery_max_capacity", lifetime_allocation), lifetime_allocation);
             battery->mc_reported_outputs.assign(C_csp_battery::Current, allocate("battery_current", lifetime_allocation), lifetime_allocation);
@@ -3344,7 +3346,7 @@ public:
                 // TODO: This should be handled within the csp_solver_battery... same with above operations...
                 // Handle annual accumulation of battery charge and discharge for each year of the simulation
                 size_t count = 0;
-                ssc_number_t* batt_power = as_array("battery_power", &count);
+                ssc_number_t* batt_power = as_array("battery_power_ac", &count);
                 ssc_number_t* batt_losses = as_array("battery_loss_kw", &count);
                 ssc_number_t* anc_elec_output = as_array("anc_elec_output", &count);        // TODO: check assignment?
                 ssc_number_t* p_W_dot_net = as_array("P_out_net", &count);              //[MWe] NOTE: others are [kWe]

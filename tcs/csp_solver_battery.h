@@ -51,7 +51,8 @@ public:
     enum
     {
         Voltage,                    // [V] Battery voltage
-        Power,                      // [kW] Battery power (positive for discharge, negative for charge)
+        Power_DC,                   // [kWdc] Battery power (positive for discharge, negative for charge)
+        Power_AC,                   // [kWdc] Battery power (positive for discharge, negative for charge)
         Capacity,                   // [Ah] Battery capacity
         MaxCapacity,                // [Ah] Maximum battery capacity
         Current,                    // [A] Battery current

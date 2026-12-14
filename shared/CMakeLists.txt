@@ -75,6 +75,8 @@ set(SHARED_SRC
         lib_pv_incidence_modifier.h
         lib_pv_io_manager.cpp
         lib_pv_io_manager.h
+        lib_pv_tandem.cpp
+        lib_pv_tandem.h
         lib_pv_shade_loss_mpp.cpp
         lib_pv_shade_loss_mpp.h
         lib_pv_spectral_correction.cpp

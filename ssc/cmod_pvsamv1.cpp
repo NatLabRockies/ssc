@@ -278,8 +278,13 @@ static var_info _cm_vtab_pvsamv1[] = {
         { SSC_INPUT, SSC_NUMBER,   "subarray4_backtrack",                  "Sub-array 4 Backtracking enabled",                    "",       "0=no backtracking,1=backtrack",                                                                                                                                                         "System Design",                                         "",                                   "BOOLEAN",             "" },
 
         // module
-        { SSC_INPUT, SSC_NUMBER,   "module_model",                         "Photovoltaic module model specifier",                 "",       "0=spe,1=cec,2=6par_user,3=snl,4=sd11-iec61853,5=PVYield",                                                                                                                               "Module",                                                "*",                                  "INTEGER,MIN=0,MAX=5", "" },
+        { SSC_INPUT, SSC_NUMBER,   "module_model",                         "Photovoltaic module model specifier",                 "",       "0=spe,1=cec,2=6par_user,3=snl,4=sd11-iec61853,5=PVYield,6=PETcore tandem",                                                   "Module",                                                "*",                                  "INTEGER,MIN=0,MAX=6", "" },
         { SSC_INPUT, SSC_NUMBER,   "module_aspect_ratio",                  "Module aspect ratio",                                 "",       "",                                                                                                                                                                                      "Layout",                                                "?=1.7",                              "POSITIVE",            "" },
+        { SSC_INPUT, SSC_STRING,   "tandem_dc_worker_path",                "PETcore tandem DC worker executable",                 "",       "",                                                                                                                                                                                      "PETcore Tandem Module Model",                           "module_model=6",                     "",                    "" },
+        { SSC_INPUT, SSC_STRING,   "tandem_device_name",                   "PETcore tandem device library name",                   "",       "",                                                                                                                                                                                      "PETcore Tandem Module Model",                           "module_model=6",                     "",                    "" },
+        { SSC_INPUT, SSC_STRING,   "tandem_spectral_weather_file",         "Plane-of-array spectral weather file",                 "",       "",                                                                                                                                                                                      "PETcore Tandem Module Model",                           "module_model=6",                     "",                    "" },
+        { SSC_INPUT, SSC_NUMBER,   "tandem_module_active_area_m2",         "Tandem module active area",                            "m2",     "",                                                                                                                                                                                      "PETcore Tandem Module Model",                           "module_model=6",                     "POSITIVE",            "" },
+        { SSC_INPUT, SSC_NUMBER,   "tandem_cells_per_module",              "Series-connected tandem cells per module",             "",       "",                                                                                                                                                                                      "PETcore Tandem Module Model",                           "module_model=6",                     "INTEGER,POSITIVE",    "" },
 
         // spe model
         { SSC_INPUT, SSC_NUMBER,   "spe_area",                             "Module area",                                         "m2",     "",                                                                                                                                                                                      "Simple Efficiency Module Model",                        "module_model=0",                     "",                    "" },
@@ -1142,6 +1147,25 @@ void cm_pvsamv1::exec()
     double ref_area_m2 = Subarrays[0]->Module->referenceArea;
     double module_watts_stc = Subarrays[0]->Module->moduleWattsSTC;
     SharedInverter* sharedInverter = PVSystem->m_sharedInverter.get();
+    tandem_module_t* tandemModel = nullptr;
+
+    if (mod_type == MODULE_TANDEM)
+    {
+        if (num_subarrays != 1)
+            throw exec_error("pvsamv1", "PETcore tandem module model currently supports subarray 1 only.");
+        if (Subarrays[0]->useCustomCellTemp)
+            throw exec_error("pvsamv1", "PETcore tandem cell temperature comes from the spectral-weather file; SAM custom cell temperature is not supported.");
+        tandemModel = &Subarrays[0]->Module->tandemModel;
+        if (tandemModel->record_count() != nrec)
+            throw exec_error("pvsamv1", util::format(
+                "Tandem spectral weather returned %d records; SAM weather has %d records.",
+                (int)tandemModel->record_count(), (int)nrec));
+        if (std::abs(tandemModel->timestep_hours() - ts_hour) > 1e-6)
+            throw exec_error("pvsamv1", util::format(
+                "Tandem spectral weather timestep (%lg h) does not match SAM weather timestep (%lg h).",
+                tandemModel->timestep_hours(), ts_hour));
+        log("Tandem clear-sky DC and derived maximum-AC diagnostics are unavailable; the clear-sky DC series is set to zero.", SSC_NOTICE);
+    }
 
     
 
@@ -1478,6 +1502,14 @@ void cm_pvsamv1::exec()
                 throw exec_error("pvsamv1", "Could not read data line " + util::to_string((int)(inrec + 1)) + " in weather file.");
 
             weather_record wf = Irradiance->weatherRecord;
+            if (tandemModel)
+            {
+                if (!tandemModel->calendar_matches(inrec, wf.month, wf.day, wf.hour, wf.minute))
+                    throw exec_error("pvsamv1", util::format(
+                        "Tandem spectral weather calendar does not match SAM weather at record %d ([%d/%d %d:%g]).",
+                        (int)(inrec + 1), wf.month, wf.day, wf.hour, wf.minute));
+                tandemModel->set_record(inrec);
+            }
             size_t hour = wf.hour; //this is the current timestamp hour from 0-24 from the weather file
             size_t hour_of_year = util::hour_of_year(wf.month, wf.day, wf.hour); //this is the index of the hour in the year (0-8759) given the weather file date & timestamp
 
@@ -1745,7 +1777,9 @@ void cm_pvsamv1::exec()
                             ((double)wf.hour) + wf.minute / 60.0, scf,
                             radmode, Subarrays[nn]->poa.usePOAFromWF);
                         // voltage set to -1 for max power
-                        if (Subarrays[nn]->useCustomCellTemp == 1)
+                        if (tandemModel)
+                            tcell = tandemModel->cell_temperature();
+                        else if (Subarrays[nn]->useCustomCellTemp == 1)
                             tcell = Subarrays[nn]->customCellTempArray[inrec];
                         else
                         {
@@ -2184,7 +2218,9 @@ void cm_pvsamv1::exec()
                             {
                                 double tcell = wf.tdry;
                                 // calculate cell temperature using selected temperature model
-                                if (Subarrays[nn]->useCustomCellTemp == 1)
+                                if (tandemModel)
+                                    tcell = tandemModel->cell_temperature();
+                                else if (Subarrays[nn]->useCustomCellTemp == 1)
                                     tcell = Subarrays[nn]->customCellTempArray[inrec];
                                 else
                                 {
@@ -2243,6 +2279,13 @@ void cm_pvsamv1::exec()
                     out[nn] = out_temp;
                     in_cs[nn] = in_temp_csky;
                     out[nn] = out_temp_csky;
+                    if (tandemModel)
+                        out_cs[nn] = pvoutput_t(0, 0, 0, 0, 0, 0, 0, 0);
+                    if (tandemModel)
+                    {
+                        tcell = tandemModel->cell_temperature();
+                        tcellSS = tcell;
+                    }
 
                     if (Subarrays[nn]->poa.sunUp)
                     {
@@ -2253,6 +2296,8 @@ void cm_pvsamv1::exec()
                         if (stringVoltage != -1) module_voltage = stringVoltage / (double)Subarrays[nn]->nModulesPerString;
                         // calculate cell temperature using selected temperature model
                         // calculate module power output using conversion model previously specified
+                        if (!tandemModel)
+                        {
                         if (Subarrays[nn]->useCustomCellTemp == 1)
                             tcell = Subarrays[nn]->customCellTempArray[inrec];
                         else {
@@ -2330,10 +2375,12 @@ void cm_pvsamv1::exec()
                             tcell = wma_tcellMA_numerator / wma_tcellMA_denominator;
                         }
                         // end Transient Thermal model
+                        }
 
                         (*Subarrays[nn]->Module->moduleModel)(in[nn], tcell, module_voltage, out[nn]);
                         //ClearSky DC calculations
-                        (*Subarrays[nn]->Module->moduleModel)(in_cs[nn], tcell_cs, module_voltage, out_cs[nn]);
+                        if (!tandemModel)
+                            (*Subarrays[nn]->Module->moduleModel)(in_cs[nn], tcell_cs, module_voltage, out_cs[nn]);
                     }
                 }
 
@@ -2384,7 +2431,9 @@ void cm_pvsamv1::exec()
 
                                 //recalculate power at the correct voltage
                                 double module_voltage = avgVoltage / (double)Subarrays[nn]->nModulesPerString;
-                                if (Subarrays[nn]->useCustomCellTemp == 1)
+                                if (tandemModel)
+                                    tcell = tandemModel->cell_temperature();
+                                else if (Subarrays[nn]->useCustomCellTemp == 1)
                                     tcell = Subarrays[nn]->customCellTempArray[inrec];
                                 else {
                                     if (!(*Subarrays[nn]->Module->cellTempModel)(in[nn], *Subarrays[nn]->Module->moduleModel, module_voltage, tcell)) {

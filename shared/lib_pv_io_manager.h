@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "lib_pvinv.h"
 #include "lib_pv_incidence_modifier.h"
 #include "lib_pvshade.h"
+#include "lib_pv_tandem.h"
 #include "lib_sandia.h"
 #include "lib_shared_inverter.h"
 #include "lib_snowmodel.h"
@@ -57,7 +58,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "../ssc/common.h"
 #include "../ssc/core.h"
 
-enum modulePowerModelList { MODULE_SIMPLE_EFFICIENCY, MODULE_CEC_DATABASE, MODULE_CEC_USER_INPUT, MODULE_SANDIA, MODULE_IEC61853, MODULE_PVYIELD };
+enum modulePowerModelList { MODULE_SIMPLE_EFFICIENCY, MODULE_CEC_DATABASE, MODULE_CEC_USER_INPUT, MODULE_SANDIA, MODULE_IEC61853, MODULE_PVYIELD, MODULE_TANDEM };
 enum inverterTypeList { INVERTER_CEC_DATABASE, INVERTER_DATASHEET, INVERTER_PARTLOAD, INVERTER_COEFFICIENT_GEN, INVERTER_PVYIELD };
 
 /// Structure containing data relevent at the SimulationManager level
@@ -584,6 +585,7 @@ public:
 	sandia_celltemp_t sandiaCellTemp;
 	iec61853_module_t elevenParamSingleDiodeModel;
 	mlmodel_module_t mlModuleModel;
+	tandem_module_t tandemModel;
 	pvcelltemp_t *cellTempModel;
 	pvmodule_t *moduleModel;
 

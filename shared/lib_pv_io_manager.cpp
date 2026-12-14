@@ -384,6 +384,9 @@ Subarray_IO::Subarray_IO(compute_module* cm, const std::string& cmName, size_t s
 
     if (enable)
     {
+        if (subarrayNumber > 1 && cm->as_integer("module_model") == MODULE_TANDEM)
+            throw exec_error(cmName, "PETcore tandem module model currently supports subarray 1 only; disable subarrays 2-4.");
+
         int n = cm->as_integer(prefix + "nstrings");
         if (n < 0) {
             throw exec_error(cmName, "Invalid string allocation between subarrays. All subarrays must have zero or positive number of strings.");
@@ -842,7 +845,8 @@ PVSystem_IO::PVSystem_IO(compute_module* cm, std::string cmName, Simulation_IO* 
         if (modulePowerModel == 1     // cec with database
             || modulePowerModel == 2   // cec with user specs
             || modulePowerModel == 4 // iec61853 single diode
-            || modulePowerModel == 5) // PVYield single diode
+            || modulePowerModel == 5 // PVYield single diode
+            || modulePowerModel == 6) // PETcore tandem I-V curves
         {
             clipMpptWindow = true;
         }
@@ -1497,6 +1501,35 @@ Module_IO::Module_IO(compute_module* cm, std::string cmName, double dcLoss)
         voltageMaxPower = mlModuleModel.V_mp_ref;
 
 
+    }
+    else if (modulePowerModel == MODULE_TANDEM)
+    {
+        const double activeArea = cm->as_double("tandem_module_active_area_m2");
+        const int cellsPerModule = cm->as_integer("tandem_cells_per_module");
+        const int modulesPerString = cm->as_integer("subarray1_modules_per_string");
+        const int stringCount = cm->as_integer("subarray1_nstrings");
+        const std::string workerPath = cm->as_string("tandem_dc_worker_path");
+        const std::string deviceName = cm->as_string("tandem_device_name");
+        const std::string spectralWeatherPath = cm->as_string("tandem_spectral_weather_file");
+
+        tandem_worker_result_t result = run_tandem_dc_worker(
+            workerPath,
+            deviceName,
+            spectralWeatherPath,
+            activeArea,
+            cellsPerModule,
+            modulesPerString,
+            stringCount,
+            cmName);
+        tandemModel.set_data(std::move(result), activeArea, modulesPerString, stringCount);
+
+        referenceArea = activeArea;
+        moduleWattsSTC = tandemModel.VmpRef() * tandemModel.ImpRef();
+        voltageMaxPower = tandemModel.VmpRef();
+        selfShadingFillFactor = moduleWattsSTC / (tandemModel.VocRef() * tandemModel.IscRef());
+        groundClearanceHeight = 1.0;
+        cellTempModel = &mockCellTemp;
+        moduleModel = &tandemModel;
     }
     else
     {

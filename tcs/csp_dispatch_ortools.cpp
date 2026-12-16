@@ -124,14 +124,9 @@ void csp_dispatch_ortools::init(double cycle_q_dot_des, double cycle_eta_des, do
         //params.batt_capacity = pointers.battery->battstor_csp->batt_vars->batt_kwh / 1.e3; // [kWh] -> [MWh]  // Removing because battery capacity updates over time.
         params.batt_charge_power_max = pointers.battery->battstor_csp->batt_vars->batt_power_charge_max_kwac / 1.e3;
         params.batt_discharge_power_max = pointers.battery->battstor_csp->batt_vars->batt_power_discharge_max_kwac / 1.e3;
+        params.batt_charge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_ac_dc_efficiency / 100.0;
+        params.batt_discharge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0;
 
-        //params.batt_charge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_ac_dc_efficiency / 100.0;
-        //params.batt_discharge_efficiency = pointers.battery->battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0;
-
-        // These parameter values work much better for SOC tracking but are not physically accurate.
-        params.batt_charge_efficiency = (pointers.battery->battstor_csp->batt_vars->batt_ac_dc_efficiency / 100.0) * 0.90;
-        params.batt_discharge_efficiency = 1.1 * (pointers.battery->battstor_csp->batt_vars->batt_dc_ac_efficiency / 100.0);
-        
         // batt_charge_cost, batt_discharge_cost, and batt_lifecycle_cost are now set via s_params::set_user_params()
         // prior to init() being called. If not explicitly set by the user, these default to 0.0 (see s_params constructor).
     }

@@ -1,0 +1,19 @@
+name: Dispatch SAM CI
+
+on:
+  push:
+
+jobs:
+  dispatch-sam:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch SAM Ubuntu CI
+        env:
+          GH_TOKEN: ${{ secrets.SAM_DISPATCH_TOKEN }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          echo "Dispatching NatLabRockies/SAM ci.yml (--ref patch) with target_branch=${TARGET_BRANCH}"
+          gh workflow run ci.yml \
+            --repo NatLabRockies/SAM \
+            --ref patch \
+            --field "target_branch=${TARGET_BRANCH}"

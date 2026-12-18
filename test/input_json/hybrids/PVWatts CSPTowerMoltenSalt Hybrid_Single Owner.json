@@ -141,7 +141,7 @@
     "csp.pt.cost.plm.fixed" : 0,
     "aux_par_1" : 0.57099999999999995,
     "dni_des" : 950,
-    "batt_Vnom_default" : 3.6000000000000001,
+    "batt_Vnom_default" : 3.98,
     "batt_Vcut" : 2.706,
     "const_per_percent3" : 0,
     "ctes_tshours" : 15,

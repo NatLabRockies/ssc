@@ -309,8 +309,8 @@ TEST_F(CmodHybridTest, PVWattsv8TcsmoltenSaltBatterySingleOwner) {
 
         battchargeenergy = ssc_data_get_array(csp_outputs, "batt_annual_charge_energy", &len);
         battdischargeenergy = ssc_data_get_array(csp_outputs, "batt_annual_discharge_energy", &len);
-        EXPECT_NEAR(battchargeenergy[1], 65402546, 65402546 * 0.005);
-        EXPECT_NEAR(battdischargeenergy[1], 64194678, 64194678 * 0.005);
+        EXPECT_NEAR(battchargeenergy[1], 76900499, 76900499 * 0.005);
+        EXPECT_NEAR(battdischargeenergy[1], 69585587, 69585587 * 0.005);
 
         auto hybrid_outputs = ssc_data_get_table(outputs, "Hybrid");
         ssc_data_get_number(hybrid_outputs, "annual_energy", &total_energy);
@@ -322,9 +322,9 @@ TEST_F(CmodHybridTest, PVWattsv8TcsmoltenSaltBatterySingleOwner) {
         ssc_data_get_number(hybrid_outputs, "project_return_aftertax_npv", &npv);
 
         EXPECT_NEAR(om_expenses[1], 14278369, 14278369 * 0.001);
-        EXPECT_NEAR(revenue[1], 99213056, 99213056 * 0.001);
-        EXPECT_NEAR(ebitda[1], 84934687, 84934687 * 0.001);
-        EXPECT_NEAR(npv, 106852162, 106852162 * 0.001);
+        EXPECT_NEAR(revenue[1], 98952452, 98952452 * 0.001);
+        EXPECT_NEAR(ebitda[1], 84673895, 84673895 * 0.001);
+        EXPECT_NEAR(npv, 103066607, 103066607 * 0.001);
 
         EXPECT_NEAR(total_energy, pvannualenergy + cspannualenergy - battchargeenergy[1] + battdischargeenergy[1], total_energy * 0.005);
     }

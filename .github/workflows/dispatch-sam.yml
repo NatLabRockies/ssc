@@ -61,8 +61,8 @@ jobs:
               fi
               sleep 10
             done
-            echo "Watching ${SAM_REPO} run ${RUN_ID} until completion (60s interval)..."
-            gh run watch "${RUN_ID}" --repo "${SAM_REPO}" --interval 60 --exit-status
+            echo "Watching ${SAM_REPO} run ${RUN_ID} until completion (180s interval)..."
+            gh run watch "${RUN_ID}" --repo "${SAM_REPO}" --interval 180 --exit-status
           else
             while true; do
               HTTP_CODE="$(curl -sS -o /tmp/run_resp.json -w "%{http_code}" \

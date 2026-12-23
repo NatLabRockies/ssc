@@ -81,6 +81,14 @@ jobs:
                 [ "${RUN_CONCLUSION}" = "success" ]
                 exit $?
               fi
-              sleep 30
+              sleep 120
             done
           fi
+
+      - name: Cancel dispatched SAM run if ssc run was cancelled
+        if: ${{ cancelled() && env.SAM_RUN_ID != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.SAM_DISPATCH_TOKEN }}
+        run: |
+          echo "Cancelling NatLabRockies/SAM run ${SAM_RUN_ID}..."
+          gh run cancel "${SAM_RUN_ID}" --repo "NatLabRockies/SAM" || true

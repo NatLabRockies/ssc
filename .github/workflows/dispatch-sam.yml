@@ -52,18 +52,30 @@ jobs:
             exit 0
           fi
 
-          echo "Waiting for ${SAM_REPO} run ${RUN_ID} to complete..."
+          echo "Waiting for ${SAM_REPO} run ${RUN_ID} to appear..."
           if command -v gh >/dev/null 2>&1; then
+            for i in $(seq 1 12); do
+              if gh run view "${RUN_ID}" --repo "${SAM_REPO}" >/dev/null 2>&1; then
+                break
+              fi
+              sleep 5
+            done
+            echo "Watching ${SAM_REPO} run ${RUN_ID} until completion..."
             gh run watch "${RUN_ID}" --repo "${SAM_REPO}" --exit-status
           else
             while true; do
-              RUN_JSON="$(curl -fsSL \
+              HTTP_CODE="$(curl -sS -o /tmp/run_resp.json -w "%{http_code}" \
                 -H "Accept: application/vnd.github+json" \
                 -H "Authorization: Bearer ${GH_TOKEN}" \
                 -H "X-GitHub-Api-Version: 2026-03-10" \
                 "https://${API_HOST}.${API_DOMAIN}/repos/${SAM_REPO}/actions/runs/${RUN_ID}")"
-              RUN_STATUS="$(echo "${RUN_JSON}" | jq -r '.status')"
-              RUN_CONCLUSION="$(echo "${RUN_JSON}" | jq -r '.conclusion')"
+              if [ "${HTTP_CODE}" = "404" ]; then
+                echo "Run ${RUN_ID} not yet visible (HTTP 404); retrying in 5s..."
+                sleep 5
+                continue
+              fi
+              RUN_STATUS="$(jq -r '.status' /tmp/run_resp.json)"
+              RUN_CONCLUSION="$(jq -r '.conclusion' /tmp/run_resp.json)"
               echo "Run ${RUN_ID}: status=${RUN_STATUS}, conclusion=${RUN_CONCLUSION}"
               if [ "${RUN_STATUS}" = "completed" ]; then
                 [ "${RUN_CONCLUSION}" = "success" ]

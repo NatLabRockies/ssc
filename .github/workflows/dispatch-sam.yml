@@ -51,17 +51,18 @@ jobs:
             echo "No workflow_run_id returned; skipping watch."
             exit 0
           fi
+          echo "SAM_RUN_ID=${RUN_ID}" >> "${GITHUB_ENV}"
 
           echo "Waiting for ${SAM_REPO} run ${RUN_ID} to appear..."
           if command -v gh >/dev/null 2>&1; then
-            for i in $(seq 1 12); do
+            for i in $(seq 1 6); do
               if gh run view "${RUN_ID}" --repo "${SAM_REPO}" >/dev/null 2>&1; then
                 break
               fi
-              sleep 5
+              sleep 10
             done
-            echo "Watching ${SAM_REPO} run ${RUN_ID} until completion..."
-            gh run watch "${RUN_ID}" --repo "${SAM_REPO}" --exit-status
+            echo "Watching ${SAM_REPO} run ${RUN_ID} until completion (60s interval)..."
+            gh run watch "${RUN_ID}" --repo "${SAM_REPO}" --interval 60 --exit-status
           else
             while true; do
               HTTP_CODE="$(curl -sS -o /tmp/run_resp.json -w "%{http_code}" \
@@ -70,8 +71,8 @@ jobs:
                 -H "X-GitHub-Api-Version: 2026-03-10" \
                 "https://${API_HOST}.${API_DOMAIN}/repos/${SAM_REPO}/actions/runs/${RUN_ID}")"
               if [ "${HTTP_CODE}" = "404" ]; then
-                echo "Run ${RUN_ID} not yet visible (HTTP 404); retrying in 5s..."
-                sleep 5
+                echo "Run ${RUN_ID} not yet visible (HTTP 404); retrying in 10s..."
+                sleep 10
                 continue
               fi
               RUN_STATUS="$(jq -r '.status' /tmp/run_resp.json)"

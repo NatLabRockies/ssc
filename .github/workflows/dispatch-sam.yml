@@ -1,0 +1,95 @@
+name: Dispatch SAM CI
+
+on:
+  push:
+
+concurrency:
+  group: dispatch-sam-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dispatch-sam:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch and Watch SAM Ubuntu CI
+        env:
+          GH_TOKEN: ${{ secrets.SAM_DISPATCH_TOKEN }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          SAM_HOST="github.com"
+          SAM_REPO="NatLabRockies/SAM"
+          if git ls-remote --heads --exit-code "https://${SAM_HOST}/${SAM_REPO}.git" "refs/heads/${TARGET_BRANCH}" >/dev/null 2>&1; then
+            DISPATCH_REF="${TARGET_BRANCH}"
+          else
+            DISPATCH_REF="patch"
+          fi
+
+          API_HOST="api"
+          API_DOMAIN="github.com"
+          ENDPOINT="repos/${SAM_REPO}/actions/workflows/ci.yml/dispatches"
+          URL="https://${API_HOST}.${API_DOMAIN}/${ENDPOINT}"
+
+          echo "Dispatching ${SAM_REPO} ci.yml (--ref ${DISPATCH_REF}) with target_branch=${TARGET_BRANCH}"
+          STATUS="$(curl -sS -o /tmp/dispatch_resp.txt -w "%{http_code}" -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2026-03-10" \
+            "${URL}" \
+            -d "{\"ref\":\"${DISPATCH_REF}\",\"inputs\":{\"target_branch\":\"${TARGET_BRANCH}\"}}")"
+
+          if [ "${STATUS}" != "200" ] && [ "${STATUS}" != "204" ]; then
+            echo "Dispatch failed (HTTP ${STATUS}):"
+            cat /tmp/dispatch_resp.txt
+            exit 1
+          fi
+
+          echo "Dispatched successfully (HTTP ${STATUS})"
+          cat /tmp/dispatch_resp.txt
+
+          RUN_ID="$(jq -r '.workflow_run_id // empty' /tmp/dispatch_resp.txt)"
+          if [ -z "${RUN_ID}" ]; then
+            echo "No workflow_run_id returned; skipping watch."
+            exit 0
+          fi
+          echo "SAM_RUN_ID=${RUN_ID}" >> "${GITHUB_ENV}"
+
+          echo "Waiting for ${SAM_REPO} run ${RUN_ID} to appear..."
+          if command -v gh >/dev/null 2>&1; then
+            for i in $(seq 1 6); do
+              if gh run view "${RUN_ID}" --repo "${SAM_REPO}" >/dev/null 2>&1; then
+                break
+              fi
+              sleep 10
+            done
+            echo "Watching ${SAM_REPO} run ${RUN_ID} until completion (180s interval)..."
+            gh run watch "${RUN_ID}" --repo "${SAM_REPO}" --interval 180 --exit-status
+          else
+            while true; do
+              HTTP_CODE="$(curl -sS -o /tmp/run_resp.json -w "%{http_code}" \
+                -H "Accept: application/vnd.github+json" \
+                -H "Authorization: Bearer ${GH_TOKEN}" \
+                -H "X-GitHub-Api-Version: 2026-03-10" \
+                "https://${API_HOST}.${API_DOMAIN}/repos/${SAM_REPO}/actions/runs/${RUN_ID}")"
+              if [ "${HTTP_CODE}" = "404" ]; then
+                echo "Run ${RUN_ID} not yet visible (HTTP 404); retrying in 10s..."
+                sleep 10
+                continue
+              fi
+              RUN_STATUS="$(jq -r '.status' /tmp/run_resp.json)"
+              RUN_CONCLUSION="$(jq -r '.conclusion' /tmp/run_resp.json)"
+              echo "Run ${RUN_ID}: status=${RUN_STATUS}, conclusion=${RUN_CONCLUSION}"
+              if [ "${RUN_STATUS}" = "completed" ]; then
+                [ "${RUN_CONCLUSION}" = "success" ]
+                exit $?
+              fi
+              sleep 180
+            done
+          fi
+
+      - name: Cancel dispatched SAM run if ssc run was cancelled
+        if: ${{ cancelled() && env.SAM_RUN_ID != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.SAM_DISPATCH_TOKEN }}
+        run: |
+          echo "Cancelling NatLabRockies/SAM run ${SAM_RUN_ID}..."
+          gh run cancel "${SAM_RUN_ID}" --repo "NatLabRockies/SAM" || true

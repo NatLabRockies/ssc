@@ -59,7 +59,7 @@ jobs:
               if gh run view "${RUN_ID}" --repo "${SAM_REPO}" >/dev/null 2>&1; then
                 break
               fi
-              sleep 15
+              sleep 10
             done
             echo "Watching ${SAM_REPO} run ${RUN_ID} until completion (180s interval)..."
             gh run watch "${RUN_ID}" --repo "${SAM_REPO}" --interval 180 --exit-status
@@ -72,7 +72,7 @@ jobs:
                 "https://${API_HOST}.${API_DOMAIN}/repos/${SAM_REPO}/actions/runs/${RUN_ID}")"
               if [ "${HTTP_CODE}" = "404" ]; then
                 echo "Run ${RUN_ID} not yet visible (HTTP 404); retrying in 10s..."
-                sleep 15
+                sleep 10
                 continue
               fi
               RUN_STATUS="$(jq -r '.status' /tmp/run_resp.json)"

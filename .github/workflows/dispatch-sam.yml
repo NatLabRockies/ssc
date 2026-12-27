@@ -9,7 +9,7 @@ concurrency:
 
 jobs:
   dispatch-sam:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Dispatch and Watch SAM Ubuntu CI
         env:

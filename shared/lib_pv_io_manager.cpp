@@ -52,22 +52,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "lib_pv_io_manager.h"
 #include "lib_cec_degradation.h"
 
-#ifdef _WIN32
-#define CEC_DEGRADATION_BINARY "cec_degradation.exe"
-#elif defined(__APPLE__)
-#if defined(__arm64__) || defined(__aarch64__)
-#define CEC_DEGRADATION_BINARY "cec_degradation_arm64.bin"
-#elif defined(__x86_64__)
-#define CEC_DEGRADATION_BINARY "cec_degradation_x86_64.bin"
-#else
-#error "Unsupported macOS architecture for the CEC degradation worker"
-#endif
-#else
-#define CEC_DEGRADATION_BINARY "cec_degradation.bin"
-#endif
-
-#include "lib_cec_degradation.h"
-
 static const int __nday[12] = { 31,28,31,30,31,30,31,31,30,31,30,31 };
 
 PVIOManager::PVIOManager(compute_module* cm, std::string cmName)

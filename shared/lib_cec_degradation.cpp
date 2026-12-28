@@ -39,6 +39,7 @@ int cec_worker_module_anchor;
 
 std::filesystem::path cec_worker_executable_path()
 {
+    std::filesystem::path ssc_module_path;
 #ifdef _WIN32
     HMODULE module = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -50,8 +51,10 @@ std::filesystem::path cec_worker_executable_path()
         const DWORD length = GetModuleFileNameW(module, module_path.data(), static_cast<DWORD>(module_path.size()));
         if (length == 0)
             throw std::runtime_error("Cannot read the SSC module path for the CEC degradation worker");
-        if (length < module_path.size())
-            return std::filesystem::path(std::wstring(module_path.data(), length)).parent_path() / CEC_DEGRADATION_BINARY;
+        if (length < module_path.size()) {
+            ssc_module_path = std::filesystem::path(std::wstring(module_path.data(), length)).parent_path();
+            break;
+        }
         if (module_path.size() >= 32768)
             throw std::runtime_error("SSC module path is too long to locate the CEC degradation worker");
         module_path.resize(module_path.size() * 2);
@@ -60,8 +63,17 @@ std::filesystem::path cec_worker_executable_path()
     Dl_info module_info{};
     if (dladdr(&cec_worker_module_anchor, &module_info) == 0 || !module_info.dli_fname)
         throw std::runtime_error("Cannot locate the SSC module for the CEC degradation worker");
-    return std::filesystem::path(module_info.dli_fname).parent_path() / CEC_DEGRADATION_BINARY;
+    ssc_module_path = std::filesystem::path(module_info.dli_fname).parent_path();
 #endif
+
+    const auto sam_worker = (ssc_module_path.parent_path() / "runtime" / "bin" / CEC_DEGRADATION_BINARY).lexically_normal();
+    const auto ssc_worker = ssc_module_path / CEC_DEGRADATION_BINARY;
+    if (std::filesystem::is_regular_file(sam_worker))
+        return sam_worker;
+    if (std::filesystem::is_regular_file(ssc_worker))
+        return ssc_worker;
+    throw std::runtime_error("CEC degradation executable does not exist: checked " +
+        sam_worker.string() + " and " + ssc_worker.string());
 }
 
 class CecWorkerDirectory
@@ -126,8 +138,6 @@ std::vector<cec6par_module_t> solve_cec_degradation(const cec_degradation_input_
         return std::vector<cec6par_module_t>(years, input.baseline);
 
     const auto executable = cec_worker_executable_path();
-    if (!std::filesystem::is_regular_file(executable))
-        throw std::runtime_error("CEC degradation executable does not exist: " + executable.string());
 
     rapidjson::Document request;
     request.SetObject();

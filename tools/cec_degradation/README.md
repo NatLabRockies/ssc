@@ -21,9 +21,12 @@ Build separately for each target OS and architecture. Output names are
 `cec_degradation.exe` on Windows, `cec_degradation_arm64.bin` or
 `cec_degradation_x86_64.bin` on macOS, and `cec_degradation.bin` on Linux.
 
-Install the matching executable beside the SSC shared library (`sscd.dll` on
-Windows, `libssc.so` on Linux, or `libssc.dylib` on macOS). SSC selects the
-platform-specific fixed worker name and resolves its path internally; it is not
+For SAM, install the matching executable in `runtime/bin` next to the
+application's runtime files. For standalone SSC, install it beside the SSC
+shared library. SSC checks the SAM runtime location first, then the directory
+containing the SSC library, and reports an error if neither contains the worker.
+Automatic download and hash verification are not implemented yet.
+SSC selects the platform-specific fixed worker name internally; it is not
 a user-selectable vartable input. SSC only
 launches it when `use_voltage_current_degradation=1`, which requires the CEC
 database module model and lifetime output. `cec_gamma_pmp` (%/C) is also

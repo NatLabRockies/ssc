@@ -48,20 +48,6 @@ static var_info _cm_vtab_ngcc[] = {
     { SSC_INPUT,        SSC_STRING,      "resource_file",            "Weather file path",                          "",           "",                                             "Resource",      "",                       "",                              "" },
     { SSC_INPUT,        SSC_TABLE,       "resource_data",            "Weather data",                               "",           "pressure,temperature,relativehumidity",              "Resource",      "",                       "",                              "" },
 
-
-
-    /*
-    //--- Ambient conditions - single value option
-    { SSC_INPUT,    SSC_NUMBER,     "P_amb",               "Ambient pressure",                              "mbar",        "",          "weather",             "",                 "",              ""},
-    { SSC_INPUT,    SSC_NUMBER,     "T_amb",               "Ambient temperature",                           "C",           "",          "weather",             "",                 "",              ""},
-    { SSC_INPUT,    SSC_NUMBER,     "rh",                  "Relative humidity",                             "%",           "",          "weather",             "",                 "",              ""},
-
-    //--- Outputs - single value option
-    { SSC_OUTPUT,   SSC_NUMBER,     "power_output",        "Net power output",                              "MWe",         "",          "",                    "*",                 "",              ""},
-    { SSC_OUTPUT,   SSC_NUMBER,     "efficiency",          "LHV efficiency",                                "",            "",          "",                    "*",                 "",              ""},
-    { SSC_OUTPUT,   SSC_NUMBER,     "heat_rate",           "Heat rate",                                     "kJ/kWh",      "",          "",                    "*",                 "",              ""},
-    { SSC_OUTPUT,   SSC_NUMBER,     "mdot_fuel",           "Fuel flow rate",                                "kg/s",        "",          "",                    "*",                 "",              ""},
-    */
     // Outputs
     { SSC_OUTPUT,   SSC_ARRAY,     "power_output",        "Net power output",                              "MWe",         "",          "",                    "*",                 "",              ""},
     { SSC_OUTPUT,   SSC_ARRAY,     "efficiency",          "LHV efficiency",                                "",            "",          "",                    "*",                 "",              ""},
@@ -156,20 +142,6 @@ public:
             accumulate_monthly_for_year("gen", "monthly_energy", ts_hour, step_per_hour);
             accumulate_annual_for_year("gen", "annual_energy", ts_hour, step_per_hour);
         }
-
-        /*
-        double tamb, pamb, rh, power, efficiency, heat_rate, mdot = std::numeric_limits<double>::quiet_NaN();
-
-        tamb = as_double("T_amb");              // Ambient temperature (C)
-        pamb = as_double("P_amb")*1e-3;         // Ambient pressure (bar)
-        rh = as_double("rh");                   // Relative humidity (%, 1-100)
-        ngcc.get_performance(tamb, pamb, rh, power, efficiency, heat_rate, mdot);
-
-        assign("power_output", (ssc_number_t)power);
-        assign("efficiency", (ssc_number_t)efficiency);
-        assign("heat_rate", (ssc_number_t)heat_rate);
-        assign("mdot_fuel", (ssc_number_t)mdot);
-        */
 
         return;
     }

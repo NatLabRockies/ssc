@@ -29,6 +29,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
+#include <cmath>
 
 #include "core.h"
 #include "ngcc_offdesign.h"
@@ -62,12 +63,12 @@ static var_info _cm_vtab_ngcc[] = {
     { SSC_OUTPUT,   SSC_NUMBER,     "mdot_fuel",           "Fuel flow rate",                                "kg/s",        "",          "",                    "*",                 "",              ""},
     */
     // Outputs
-    { SSC_OUTPUT,   SSC_ARRAY,     "power",        "Net power output",                              "MWe",         "",          "",                    "*",                 "",              ""},
+    { SSC_OUTPUT,   SSC_ARRAY,     "power_output",        "Net power output",                              "MWe",         "",          "",                    "*",                 "",              ""},
     { SSC_OUTPUT,   SSC_ARRAY,     "efficiency",          "LHV efficiency",                                "",            "",          "",                    "*",                 "",              ""},
     { SSC_OUTPUT,   SSC_ARRAY,     "heat_rate",           "Heat rate",                                     "kJ/kWh",      "",          "",                    "*",                 "",              ""},
     { SSC_OUTPUT,   SSC_ARRAY,     "mdot_fuel",           "Fuel flow rate",                                "kg/s",        "",          "",                    "*",                 "",              ""},
-    { SSC_OUTPUT,   SSC_NUMBER,     "annual_energy",        "Net power output",                              "kWhe",         "",          "",                    "*",                 "",              ""},
-    { SSC_OUTPUT,   SSC_ARRAY,     "monthly_energy",        "Net power output",                              "kWhe",         "",          "",                    "*",                 "",              ""},
+    { SSC_OUTPUT,   SSC_NUMBER,     "annual_energy",        "Net power output",                              "kWhe",         "",          "",                    "",                 "",              ""},
+    { SSC_OUTPUT,   SSC_ARRAY,     "monthly_energy",        "Net power output",                              "kWhe",         "",          "",                    "",                 "",              ""},
 
 
 var_info_invalid };
@@ -98,7 +99,7 @@ public:
             wdprov = std::unique_ptr<weather_data_provider>(new weatherfile(file));
             weatherfile* wfile = dynamic_cast<weatherfile*>(wdprov.get());
 
-            if (!wfile->ok()) throw exec_error("pvwattsv7", wfile->message());
+            if (!wfile->ok()) throw exec_error("ngcc", wfile->message());
             if (wfile->has_message()) log(wfile->message(), SSC_WARNING);
         }
         else if (is_assigned("resource_data"))
@@ -121,7 +122,7 @@ public:
 
         /* allocate output arrays */
         ssc_number_t* p_gen = allocate("gen", nrecords);
-        ssc_number_t* p_power_output = allocate("power", nrecords);
+        ssc_number_t* p_power_output = allocate("power_output", nrecords);
         ssc_number_t* p_efficiency = allocate("efficiency", nrecords);
         ssc_number_t* p_heat_rate = allocate("heat_rate", nrecords);
         ssc_number_t* p_mdot_fuel = allocate("mdot_fuel", nrecords);
@@ -132,6 +133,12 @@ public:
             if (!wdprov->read(&r))
                 throw exec_error("ngcc", "Error reading weather data");
             double power, efficiency, heat_rate, mdot = std::numeric_limits<double>::quiet_NaN();
+            if (r.rhum < 0.0 || r.rhum > 100.0 || std::isnan(r.rhum))
+                throw exec_error("ngcc", util::format("Invalid relative humidity (%lg) at record %d: must be between 0 and 100.", r.rhum, (int)i + 1));
+            if (r.pres <= 0.0 || std::isnan(r.pres))
+                throw exec_error("ngcc", util::format("Invalid pressure (%lg) at record %d: must be greater than 0.", r.pres, (int)i + 1));
+            if (r.tdry < -100.0 || r.tdry > 100.0 || std::isnan(r.tdry))
+                throw exec_error("ngcc", util::format("Invalid dry bulb temperature (%lg) at record %d: must be between -100 and 100.", r.tdry, (int)i + 1));
             ngcc.get_performance(r.tdry, r.pres * 1e-3, r.rhum, power, efficiency, heat_rate, mdot);
             p_gen[i] = (ssc_number_t)power * 1000.0; // MWe to kWe
             p_power_output[i] = (ssc_number_t)power;

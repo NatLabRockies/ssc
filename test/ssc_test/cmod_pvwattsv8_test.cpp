@@ -253,6 +253,54 @@ TEST_F(CMPvwattsv8Integration_cmod_pvwattsv8, LifetimeModeTest_cmod_pvwattsv8) {
     EXPECT_TRUE(pvwatts_errors);
 }
 
+/// In lifetime mode, single year time series outputs are year 1 values (SAM issue 2262)
+TEST_F(CMPvwattsv8Integration_cmod_pvwattsv8, LifetimeModeYear1Outputs_cmod_pvwattsv8) {
+    std::map<std::string, double> pairs;
+    pairs["system_use_lifetime_output"] = 0;
+    ASSERT_FALSE(modify_ssc_data_and_run_module(data, "pvwattsv8", pairs));
+
+    int n = 0;
+    ssc_number_t* p = ssc_data_get_array(data, "ac", &n);
+    std::vector<double> ac_single(p, p + n);
+    p = ssc_data_get_array(data, "dc", &n);
+    std::vector<double> dc_single(p, p + n);
+    ssc_number_t ac_annual_single;
+    ssc_data_get_number(data, "ac_annual", &ac_annual_single);
+
+    // 25 years with 2%/yr degradation, year 25 output is about half of year 1
+    pairs["system_use_lifetime_output"] = 1;
+    pairs["analysis_period"] = 25;
+    ssc_number_t dc_degradation[1] = { 2.0 };
+    ssc_data_set_array(data, "dc_degradation", dc_degradation, 1);
+    ASSERT_FALSE(modify_ssc_data_and_run_module(data, "pvwattsv8", pairs));
+
+    ssc_number_t* ac = ssc_data_get_array(data, "ac", &n);
+    ASSERT_EQ(n, (int)ac_single.size());
+    ssc_number_t* dc = ssc_data_get_array(data, "dc", &n);
+    int n_gen = 0;
+    ssc_number_t* gen = ssc_data_get_array(data, "gen", &n_gen);
+    ASSERT_EQ(n_gen, 25 * n);
+
+    double max_ac_diff = 0, max_dc_diff = 0, max_gen_diff = 0, gen_year1 = 0, gen_year25 = 0;
+    for (int i = 0; i < n; i++) {
+        max_ac_diff = std::max(max_ac_diff, std::abs(ac[i] - ac_single[i]));
+        max_dc_diff = std::max(max_dc_diff, std::abs(dc[i] - dc_single[i]));
+        max_gen_diff = std::max(max_gen_diff, std::abs(gen[i] - ac[i] * 0.001));
+        gen_year1 += gen[i];
+        gen_year25 += gen[24 * n + i];
+    }
+    EXPECT_NEAR(max_ac_diff, 0, 1e-6) << "ac is the same as a single year run";
+    EXPECT_NEAR(max_dc_diff, 0, 1e-6) << "dc is the same as a single year run";
+    EXPECT_NEAR(max_gen_diff, 0, 1e-6) << "year 1 gen matches ac";
+    EXPECT_LT(gen_year25, 0.6 * gen_year1) << "degradation applies to later years of gen";
+
+    ssc_number_t ac_annual, annual_energy;
+    ssc_data_get_number(data, "ac_annual", &ac_annual);
+    ssc_data_get_number(data, "annual_energy", &annual_energy);
+    EXPECT_NEAR(ac_annual, ac_annual_single, error_tolerance) << "ac_annual is the same as a single year run";
+    EXPECT_NEAR(ac_annual, annual_energy, error_tolerance) << "ac_annual matches annual_energy";
+}
+
 /// Test PVWattsv8 bifacial functionality
 TEST_F(CMPvwattsv8Integration_cmod_pvwattsv8, BifacialTest_cmod_pvwattsv8) {
 

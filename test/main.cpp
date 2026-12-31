@@ -53,6 +53,8 @@ GTEST_API_ int main(int argc, char **argv) {
     testing::InitGoogleTest(&argc, argv);
 
     //    filter to include
+    //::testing::GTEST_FLAG(filter) = "CMPvwattsv8Integration_cmod_pvwattsv8.LifetimeModeYear1Outputs_cmod_pvwattsv8";
+
     //    ::testing::GTEST_FLAG(filter) = "CmodPVWatts*:CMPvwatts*";
     //::testing::GTEST_FLAG(filter) = "CmodHybridTest*";
     //::testing::GTEST_FLAG(filter) = "CMPvsamv1BatteryIntegration_cmod_pvsamv1.ResidentialDCBatteryModelPriceSignalDispatchGridExport";
